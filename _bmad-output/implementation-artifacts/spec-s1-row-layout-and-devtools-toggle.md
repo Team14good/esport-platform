@@ -34,3 +34,10 @@ context: []
 - Devtools：`__root.tsx` 以 `import.meta.env.VITE_SHOW_DEVTOOLS === "true"` 決定是否掛上；`compose.yml` 的 frontend 環境變數預設 `false`，`.env.example`、`vite-env.d.ts` 一併補上。
 - 驗證：biome、typecheck 通過；前端單元測試 84 個檔案、1,278 個測試全部通過；Chrome 無頭截圖 1024、1440 px 檢查對齊；暫時寫一支 Playwright 測試在 desktop 與 mobile-375 檢查沒有橫向捲動並截圖（2 passed），檢查完已刪除。
 - 依使用者決定不做 code review（見 Decisions）。
+
+## 後續變更（使用者，2026-12-09）
+
+- 使用者看過整列式清單後覺得不好看，改回上一版的卡片樣式，但要求兩場賽事一排，解決右半邊空白。上面 frozen 區塊的「整列式清單」決定由這次取代（待人工更新 frozen 區塊）。
+- 做法：刪除 `TournamentRow.tsx`，`TournamentList.tsx` 還原成上一版卡片，外層分組改成桌機兩欄格線：只有一場賽事的分組佔半欄，相鄰兩組並排；兩場以上的分組佔滿整列，組內卡片兩兩一排。保留依狀態分組與 h2 標題（既有測試不變）。卡片加 `h-full`，並排時等高。
+- Devtools 開關不變。
+- 驗證：biome、tsc 通過；`tournament-pages.test.tsx` 21 個測試通過；Chrome 無頭 1440 px 截圖確認「開放報名」「賽程已公布」兩組並排。
