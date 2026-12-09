@@ -1231,3 +1231,15 @@
 - 問題與修正：AI 初稿有三處沒有根據的寫法，送出前自己對照原始資料發現：Story 數寫成 45（實際 50）；期中後清掉的項目寫「約 20 筆」（實際 28 筆，其中 2 筆是查證後不成立）；效能類的延後原因寫「示範規模下回應時間符合 NFR」，但 F 第肆章的報到尖峰 p95 是 1.4 秒，已超過 1 秒，改為說明 NFR 以整合與端對端測試驗收。另外發現清單裡有些項目已被後續 Story 處理（例如 6.5 第二階段），依「只新增不修改」的規則不刪，改在文件註明沒有逐筆重新查證
 - 成熟度：L3（AI 盤點並撰寫，人決定範圍，AI 對照原始資料自我修正）
 - 證據：`docs/final/F-專案測試報告.md` 第陸章；`_bmad-output/implementation-artifacts/sprint-status.yaml`
+
+### 2026-12-09｜設計＋程式／UI 改版｜S1 賽事列表改整列式清單，開發工具預設隱藏
+
+- Story／範圍：S1 賽事列表（B 的 Story 2.4 頁面）版面，以及 `__root.tsx` 的開發工具開關；spec `_bmad-output/implementation-artifacts/spec-s1-row-layout-and-devtools-toggle.md`
+- 工具：Claude Code（Opus 5.5）＋ frontend-design、modern-web-guidance、bmad-build（oneshot）
+- 怎麼用：我截圖說 S1 右半邊空空的，請 AI 提三個方案並解釋右下角的綠色按鈕；AI 用 ASCII 示意給出整列式清單、狀態篩選＋三欄網格、主欄＋右側近期時程三案，並指出綠色按鈕是 React Query／Router 的開發工具
+- AI 產出：新增 `TournamentRow.tsx`（寬螢幕用 CSS subgrid 讓欄位跨列、跨分組對齊；手機維持單欄卡片），`TournamentList.tsx` 改用它；開發工具改由 `VITE_SHOW_DEVTOOLS=true` 才顯示（`compose.yml`、`.env.example`、`vite-env.d.ts`）
+- 人做了什麼：選整列式清單；選開發工具「加開關、預設隱藏」；AI 指出 S1 屬 B 的模組、專案規則是只新增不改，我決定由我改並請 B 審查；不做 code review
+- 驗證：biome、typecheck 通過；前端單元測試 84 檔、1,278 個全部通過；Chrome 無頭截圖 1024、1440 px；暫時的 Playwright 測試在 desktop、mobile-375 檢查沒有橫向捲動（2 passed）後刪除
+- 問題與修正：AI 第一版的四個欄位用自動寬度，截圖後自己發現兩個問題：每個狀態分組是各自的清單，不同分組的欄位沒有上下對齊；subgrid 的欄距被連結本身的 `gap-3` 覆蓋，欄位全擠到右邊。改為固定欄寬、每層 subgrid 再設欄距後重拍確認。另外第一次 375 px 截圖看起來右邊被切掉，查明是 Chrome 無頭模式的視窗最小寬度造成，改用 Playwright 的 mobile-375 才是真的手機寬度
+- 成熟度：L3（AI 提方案、實作並用截圖自我檢查，人決定方案與模組權屬）
+- 證據：commit `eaa613c`；spec 的 Implementation Notes
