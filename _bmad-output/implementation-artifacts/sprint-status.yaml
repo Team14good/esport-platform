@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-15-2026 22:44
-last_updated: 11-24-2026 09:00
+last_updated: 12-08-2026 09:00
 project: se-final-project
 project_key: NOKEY
 tracking_system: file-system
@@ -38,7 +38,7 @@ story_location: _bmad-output/implementation-artifacts
 # （A 王閎立、B 蘇采羚、C 邱芯彤、D 黃鉅燊），
 # 「擱置」為期中前不做的 Story，狀態維持 backlog；期末改由「負責：X（期末）」認領（CONTRIBUTING.md 第 7 節）。註解若被工具改寫而消失，以 CONTRIBUTING.md 為準。
 development_status:
-  epic-1: in-progress
+  epic-1: done
   1-1-以官方範本建立可一鍵啟動的專案骨架: done
   1-2-flow-前端外框與主題: done
   1-3-以-email-註冊並完成驗證: done
@@ -49,7 +49,7 @@ development_status:
   1-8-平台管理員審核主辦方申請: done  # 負責：A
   epic-1-retrospective: optional
 
-  epic-2: in-progress
+  epic-2: done
   2-1-平台管理員維護遊戲設定與學校清單: done  # 負責：B；第一階段（後端，PR #9）、第二階段（S36 畫面，PR #30）完成
   2-2-主辦方建立賽事: done  # 負責：B；第一階段（後端，PR #15）、第二階段（S25～S27 畫面，PR #31）完成
   2-3-分輪設定-bo-數: done  # 負責：B（期末）；完成（#103）；spec-2-3-round-bo.md
@@ -60,7 +60,7 @@ development_status:
   2-8-主辦方查閱操作紀錄: done  # 負責：A（期末）
   epic-2-retrospective: optional
 
-  epic-3: in-progress
+  epic-3: done
   3-1-建立隊伍與邀請隊員: done  # 負責：C
   3-2-選手填寫參賽資料: done  # 負責：C
   3-3-送出報名與鎖定名單: done  # 負責：C
@@ -95,7 +95,7 @@ development_status:
   5-8-場次頁與對戰樹結果標示: done  # 負責：A；第一階段（#12）、公開單場 API（#21）、第二階段接真資料與報到、比分面板（spec-5-8-real-match-data.md）完成；2026-11-09 統一 code review 修正雙方棄權場次的下一輪位置仍顯示「勝者」待定列
   epic-5-retrospective: optional
 
-  epic-6: in-progress
+  epic-6: done
   6-1-提出申訴: done  # 負責：B；spec-6-1-file-appeal.md，PR #63 已合併
   6-2-主辦方處理申訴: done  # 負責：B（含 competition 端，D 審查）；spec-6-2-resolve-appeals.md，PR #69 已合併（例外修改 D 的 get_replay_window）；審查後續 PR #71（spec-6-2-review-fixes.md）
   6-3-申訴逾期提醒與受影響場次暫停: done  # 負責：B（期末）；spec-6-3-appeal-overdue.md，PR #116
