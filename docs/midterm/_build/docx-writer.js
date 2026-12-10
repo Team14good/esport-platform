@@ -62,13 +62,16 @@
     }
 
     // 圖：置中，尺寸與 PDF 相同（CSS px，docx 以 96 dpi 換算）
-    const imageKey = (t) => 'img-' + (t.href.match(/figures\/([\w.-]+)\.png$/) || [])[1];
+    const imageKey = (t) => {
+      const shot = t.href.match(/^shots\/.*?([\w.-]+)\.png$/);
+      return shot ? 'shot-' + shot[1] : 'img-' + (t.href.match(/figures\/([\w.-]+)\.png$/) || [])[1];
+    };
     function imageRun(key) {
       const img = images[key];
       if (!img) return new D.TextRun({ text: '〔缺圖：' + key + '〕', color: 'C00000' });
       return new D.ImageRun({ type: 'png', data: bytes(img.data), transformation: { width: img.w, height: img.h } });
     }
-    const figure = (key) => new D.Paragraph({ alignment: A.CENTER, spacing: { before: 120, after: 160, line: 240 }, children: [imageRun(key)] });
+    const figure = (key, keepNext) => new D.Paragraph({ alignment: A.CENTER, keepNext: keepNext || undefined, spacing: { before: 120, after: keepNext ? 40 : 160, line: 240 }, children: [imageRun(key)] });
 
     function table(t) {
       const rows = [t.header, ...t.rows];
@@ -142,7 +145,11 @@
           firstHeading = false;
         } else if (t.type === 'paragraph') {
           const solo = t.tokens.filter((x) => !(x.type === 'text' && !x.text.trim()));
-          if (solo.length && solo.every((x) => x.type === 'image')) solo.forEach((x) => out.push(figure(imageKey(x))));
+          if (solo.length && solo.every((x) => x.type === 'image')) solo.forEach((x) => out.push(figure(imageKey(x), /^shots\//.test(x.href))));
+          // 截圖的圖說：置中、不縮排
+          else if (/^圖 \d+　/.test(t.text)) out.push(new D.Paragraph({ alignment: A.CENTER, spacing: { after: 200 }, children: runs(t.tokens) }));
+          // 只有粗體的段落（如「預期畫面」）與下一段同頁
+          else if (solo.length === 1 && solo[0].type === 'strong') out.push(new D.Paragraph({ keepNext: true, children: runs(t.tokens) }));
           else out.push(new D.Paragraph({ alignment: A.JUSTIFIED, indent: { firstLine: 480 }, children: runs(t.tokens) }));
         } else if (t.type === 'list') {
           out.push(...list(t, 0));

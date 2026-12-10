@@ -82,11 +82,17 @@ body { font-family: var(--body-font); font-size: 12pt; line-height: 1.65; }
 .content th { background: #e8e8e8; font-weight: bold; text-align: center; }
 .content tr { break-inside: avoid; }
 .content code { font-family: Consolas, "Courier New", monospace; font-size: .88em; }
+.content td code { overflow-wrap: anywhere; }
 .content strong { font-weight: bold; }
 .figure { text-align: center; margin: .6em 0 .8em; break-inside: avoid; }
 #render-box, .figure { font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif; font-size: 16px; line-height: 1.5; text-indent: 0; }
 #render-box p, .content .figure p { margin: 0; text-indent: 0; text-align: center; }
 .figure svg { display: inline-block; }
+.figure.shot { margin: .4em 0 .7em; }
+.figure.shot img { display: inline-block; max-width: 100%; max-height: 7cm; border: 1px solid #888; }
+.content .figure .caption { margin-top: .3em; font-family: var(--body-font); font-size: 10.5pt; }
+.content p.keep-next { break-after: avoid; margin-bottom: .2em; }
+.content h4 + table { break-inside: avoid; }
 .figure.error { border: 2px solid #c00; color: #c00; padding: .5em; text-align: left; font-size: 10pt; white-space: pre-wrap; }
 .page-footer { position: absolute; left: 0; right: 0; bottom: 1.1cm; text-align: center; font-size: 10pt; font-family: var(--body-font); }
 .pagedjs_page { position: relative; }
@@ -105,7 +111,8 @@ function figuresFor(markdown) {
 }
 
 function htmlFor(meta, doc, markdown, figures) {
-  const data = JSON.stringify({ meta, doc, markdown, figures }).replace(/</g, '\\u003c');
+  const shotBase = pathToFileURL(ROOT).href + '/';
+  const data = JSON.stringify({ meta, doc, markdown, figures, shotBase }).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="zh-Hant">
 <head>
@@ -133,14 +140,14 @@ const xhrOpen = XMLHttpRequest.prototype.open;
 XMLHttpRequest.prototype.open = function (method, url) { this.__url = url; return xhrOpen.apply(this, arguments); };
 const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來源 ' + (err.target.constructor && err.target.constructor.name) + ' ' + (err.target.__url || err.target.responseURL || err.target.src || err.target.href || '')) : (err && err.stack ? err.stack : String(err));
 (async () => {
-  const { meta, doc, markdown, figures } = window.__DATA__;
+  const { meta, doc, markdown, figures, shotBase } = window.__DATA__;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   try {
     // 1. Markdown 轉 HTML
     const content = document.createElement('section');
     content.className = 'content';
     // 圖檔引用先改成 data 屬性，避免瀏覽器去載入尚未排版的 PNG
-    content.innerHTML = marked.parse(markdown, { gfm: true, breaks: true }).replace(/<img src="(figures\\/[^"]+)"/g, '<img data-figure="$1"');
+    content.innerHTML = marked.parse(markdown, { gfm: true, breaks: true }).replace(/<img src="(figures\\/[^"]+)"/g, '<img data-figure="$1"').replace(/<img src="(shots\\/[^"]+)"/g, '<img data-shot="$1"');
 
     // 短欄位（如「實體」「PK」）不斷行，避免被擠成直排
     content.querySelectorAll('td, th').forEach((c) => { if (c.textContent.trim().length <= 6) c.style.whiteSpace = 'nowrap'; });
@@ -252,6 +259,36 @@ const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來�
       }
       const p = img.parentElement;
       (p.tagName === 'P' && p.childElementCount === 1 && !p.textContent.trim() ? p : img).replaceWith(fig);
+    }
+    for (const p of content.querySelectorAll('p')) {
+      if (p.childElementCount === 1 && p.firstElementChild.tagName === 'STRONG' && p.textContent.trim() === p.firstElementChild.textContent.trim()) p.classList.add('keep-next');
+    }
+    // 畫面截圖：Markdown 以 ![說明](shots/<資料夾>/<名稱>.png) 引用，路徑相對於文件資料夾；PDF 與 Word 都排入原圖
+    for (const img of [...content.querySelectorAll('img[data-shot]')]) {
+      const src = img.getAttribute('data-shot');
+      const m = src.match(/([\\w.-]+)\\.png$/);
+      const fig = document.createElement('div');
+      fig.className = 'figure shot';
+      fig.dataset.key = 'shot-' + (m ? m[1] : src);
+      const pic = document.createElement('img');
+      pic.alt = img.alt;
+      pic.src = shotBase + src;
+      fig.appendChild(pic);
+      const p = img.parentElement;
+      (p.tagName === 'P' && p.childElementCount === 1 && !p.textContent.trim() ? p : img).replaceWith(fig);
+      // 緊接的「圖 N　說明」段落併進圖框，圖與圖說不會分在兩頁
+      const next = fig.nextElementSibling;
+      if (next && next.tagName === 'P' && /^圖 \\d+　/.test(next.textContent)) {
+        next.className = 'caption';
+        fig.appendChild(next);
+      }
+      try {
+        await pic.decode();
+      } catch (err) {
+        fig.classList.add('error');
+        fig.textContent = '找不到截圖：' + src;
+        window.__ERRORS__.push('ERROR 找不到截圖：' + src);
+      }
     }
     const blocks = [...content.querySelectorAll('pre > code.language-mermaid')];
     for (let i = 0; i < blocks.length; i++) {
@@ -441,7 +478,7 @@ async function renderDoc(cdp, htmlPath, pdfPath, docxPath, label) {
 async function writeDocx(s, docxPath) {
   await s('Emulation.setDeviceMetricsOverride', { width: 1000, height: 1400, deviceScaleFactor: 2, mobile: false });
   const r = await s('Runtime.evaluate', {
-    expression: 'JSON.stringify([...document.querySelectorAll(".figure[data-key]")].map(f => { const g = f.querySelector("svg"); if (!g) return null; const b = g.getBoundingClientRect(); return { key: f.dataset.key, x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height }; }).filter(Boolean))',
+    expression: 'JSON.stringify([...document.querySelectorAll(".figure[data-key]")].map(f => { const g = f.querySelector("svg, img"); if (!g) return null; const b = g.getBoundingClientRect(); return { key: f.dataset.key, x: b.left + scrollX, y: b.top + scrollY, w: b.width, h: b.height }; }).filter(Boolean))',
     returnByValue: true,
   });
   const images = {};
