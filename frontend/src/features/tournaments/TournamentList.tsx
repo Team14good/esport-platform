@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { formatMatchDateTime } from "@/features/competition/match-time"
 import { useCurrentAccount } from "@/features/identity/auth"
 import { getErrorMessage, parseApiError } from "@/lib/api-error"
+import { cn } from "@/lib/utils"
 import { CreateTournamentButton } from "./CreateTournamentButton"
 import { useOrganizerApplyBanner } from "./OrganizerApplyBanner"
 import { publicTournamentsQueryOptions } from "./queries"
@@ -40,7 +41,7 @@ function TournamentCard({ tournament }: { tournament: PublicTournament }) {
       <Link
         to="/tournaments/$tournamentId"
         params={{ tournamentId: tournament.id }}
-        className="flex flex-col gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex h-full flex-col gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
           <h3 className="min-w-0 break-words text-heading-md">
@@ -98,30 +99,45 @@ export function TournamentList() {
           action={isOrganizer ? <CreateTournamentButton /> : undefined}
         />
       ) : (
-        groups.map((group) => {
-          const label = TOURNAMENT_STATUS_LABEL[group.status]
-          return (
-            <section
-              key={group.status}
-              aria-label={label}
-              className="flex flex-col gap-3"
-            >
-              {/* 畫面上是「進行中 1」，螢幕閱讀器唸「進行中（1 場）」 */}
-              <h2
-                aria-label={`${label}（${group.tournaments.length} 場）`}
-                className="text-label text-muted-foreground"
+        // 桌機兩欄：只有一場賽事的分組佔半欄，相鄰的兩組並排，右半邊不會空著；
+        // 兩場以上的分組佔滿整列，卡片在組內兩兩一排
+        <div className="grid gap-x-3 gap-y-6 md:grid-cols-2">
+          {groups.map((group) => {
+            const label = TOURNAMENT_STATUS_LABEL[group.status]
+            return (
+              <section
+                key={group.status}
+                aria-label={label}
+                className={cn(
+                  "flex flex-col gap-3",
+                  group.tournaments.length > 1 && "md:col-span-2",
+                )}
               >
-                {label}
-                <span className="ml-1.5">{group.tournaments.length}</span>
-              </h2>
-              <ul className="grid gap-3 md:grid-cols-2">
-                {group.tournaments.map((tournament) => (
-                  <TournamentCard key={tournament.id} tournament={tournament} />
-                ))}
-              </ul>
-            </section>
-          )
-        })
+                {/* 畫面上是「進行中 1」，螢幕閱讀器唸「進行中（1 場）」 */}
+                <h2
+                  aria-label={`${label}（${group.tournaments.length} 場）`}
+                  className="text-label text-muted-foreground"
+                >
+                  {label}
+                  <span className="ml-1.5">{group.tournaments.length}</span>
+                </h2>
+                <ul
+                  className={cn(
+                    "grid flex-1 gap-3",
+                    group.tournaments.length > 1 && "md:grid-cols-2",
+                  )}
+                >
+                  {group.tournaments.map((tournament) => (
+                    <TournamentCard
+                      key={tournament.id}
+                      tournament={tournament}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
+        </div>
       )
   } else if (tournaments.isPending) {
     content = <ListSkeleton />
