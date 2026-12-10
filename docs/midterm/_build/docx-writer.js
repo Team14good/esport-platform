@@ -150,6 +150,8 @@
           else if (/^圖 \d+　/.test(t.text)) out.push(new D.Paragraph({ alignment: A.CENTER, spacing: { after: 200 }, children: runs(t.tokens) }));
           // 只有粗體的段落（如「預期畫面」）與下一段同頁
           else if (solo.length === 1 && solo[0].type === 'strong') out.push(new D.Paragraph({ keepNext: true, children: runs(t.tokens) }));
+          // 「測試結果」的前一段（如「不適用：…」）與它同頁
+          else if (/^不適用：/.test(t.text)) out.push(new D.Paragraph({ alignment: A.JUSTIFIED, indent: { firstLine: 480 }, keepNext: true, children: runs(t.tokens) }));
           else out.push(new D.Paragraph({ alignment: A.JUSTIFIED, indent: { firstLine: 480 }, children: runs(t.tokens) }));
         } else if (t.type === 'list') {
           out.push(...list(t, 0));

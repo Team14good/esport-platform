@@ -94,6 +94,7 @@ body { font-family: var(--body-font); font-size: 12pt; line-height: 1.65; }
 .content p.keep-next { break-after: avoid; margin-bottom: .2em; }
 .content h4 + table, .content h4 + table + table { break-inside: avoid; }
 .content table + p { break-before: avoid; }
+.content p.keep-prev { break-before: avoid; }
 .figure.error { border: 2px solid #c00; color: #c00; padding: .5em; text-align: left; font-size: 10pt; white-space: pre-wrap; }
 .page-footer { position: absolute; left: 0; right: 0; bottom: 1.1cm; text-align: center; font-size: 10pt; font-family: var(--body-font); }
 .pagedjs_page { position: relative; }
@@ -263,6 +264,8 @@ const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來�
     }
     for (const p of content.querySelectorAll('p')) {
       if (p.childElementCount === 1 && p.firstElementChild.tagName === 'STRONG' && p.textContent.trim() === p.firstElementChild.textContent.trim()) p.classList.add('keep-next');
+      // 「測試結果」與前一段同頁，不單獨落在頁首
+      if (p.firstElementChild && p.firstElementChild.tagName === 'STRONG' && p.firstElementChild.textContent.trim() === '測試結果') p.classList.add('keep-prev');
     }
     // 畫面截圖：Markdown 以 ![說明](shots/<資料夾>/<名稱>.png) 引用，路徑相對於文件資料夾；PDF 與 Word 都排入原圖
     for (const img of [...content.querySelectorAll('img[data-shot]')]) {
