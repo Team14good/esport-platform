@@ -92,7 +92,8 @@ body { font-family: var(--body-font); font-size: 12pt; line-height: 1.65; }
 .figure.shot img { display: inline-block; max-width: 100%; max-height: 7cm; border: 1px solid #888; }
 .content .figure .caption { margin-top: .3em; font-family: var(--body-font); font-size: 10.5pt; }
 .content p.keep-next { break-after: avoid; margin-bottom: .2em; }
-.content h4 + table { break-inside: avoid; }
+.content h4 + table, .content h4 + table + table { break-inside: avoid; }
+.content table + p { break-before: avoid; }
 .figure.error { border: 2px solid #c00; color: #c00; padding: .5em; text-align: left; font-size: 10pt; white-space: pre-wrap; }
 .page-footer { position: absolute; left: 0; right: 0; bottom: 1.1cm; text-align: center; font-size: 10pt; font-family: var(--body-font); }
 .pagedjs_page { position: relative; }
@@ -276,18 +277,20 @@ const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來�
       fig.appendChild(pic);
       const p = img.parentElement;
       (p.tagName === 'P' && p.childElementCount === 1 && !p.textContent.trim() ? p : img).replaceWith(fig);
-      // 緊接的「圖 N　說明」段落併進圖框，圖與圖說不會分在兩頁
-      const next = fig.nextElementSibling;
-      if (next && next.tagName === 'P' && /^圖 \\d+　/.test(next.textContent)) {
-        next.className = 'caption';
-        fig.appendChild(next);
-      }
       try {
         await pic.decode();
       } catch (err) {
         fig.classList.add('error');
         fig.textContent = '找不到截圖：' + src;
         window.__ERRORS__.push('ERROR 找不到截圖：' + src);
+      }
+    }
+    // 圖（截圖、泳道圖、使用案例圖）後緊接的「圖 N　說明」段落併進圖框，圖與圖說不會分在兩頁
+    for (const fig of [...content.querySelectorAll('.figure')]) {
+      const next = fig.nextElementSibling;
+      if (next && next.tagName === 'P' && /^圖 \\d+　/.test(next.textContent)) {
+        next.className = 'caption';
+        fig.appendChild(next);
       }
     }
     const blocks = [...content.querySelectorAll('pre > code.language-mermaid')];
