@@ -109,6 +109,7 @@ services:
       dockerfile: frontend/Dockerfile
     environment:
       VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+      VITE_SHOW_DEVTOOLS: ${VITE_SHOW_DEVTOOLS:-false}
     ports:
       - "5173:5173"
     develop:
