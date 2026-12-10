@@ -1231,3 +1231,27 @@
 - 問題與修正：AI 初稿有三處沒有根據的寫法，送出前自己對照原始資料發現：Story 數寫成 45（實際 50）；期中後清掉的項目寫「約 20 筆」（實際 28 筆，其中 2 筆是查證後不成立）；效能類的延後原因寫「示範規模下回應時間符合 NFR」，但 F 第肆章的報到尖峰 p95 是 1.4 秒，已超過 1 秒，改為說明 NFR 以整合與端對端測試驗收。另外發現清單裡有些項目已被後續 Story 處理（例如 6.5 第二階段），依「只新增不修改」的規則不刪，改在文件註明沒有逐筆重新查證
 - 成熟度：L3（AI 盤點並撰寫，人決定範圍，AI 對照原始資料自我修正）
 - 證據：`docs/final/F-專案測試報告.md` 第陸章；`_bmad-output/implementation-artifacts/sprint-status.yaml`
+
+### 2026-12-09｜設計＋程式／UI 改版｜S1 賽事列表改整列式清單，開發工具預設隱藏
+
+- Story／範圍：S1 賽事列表（B 的 Story 2.4 頁面）版面，以及 `__root.tsx` 的開發工具開關；spec `_bmad-output/implementation-artifacts/spec-s1-row-layout-and-devtools-toggle.md`
+- 工具：Claude Code（Opus 5.5）＋ frontend-design、modern-web-guidance、bmad-build（oneshot）
+- 怎麼用：我截圖說 S1 右半邊空空的，請 AI 提三個方案並解釋右下角的綠色按鈕；AI 用 ASCII 示意給出整列式清單、狀態篩選＋三欄網格、主欄＋右側近期時程三案，並指出綠色按鈕是 React Query／Router 的開發工具
+- AI 產出：新增 `TournamentRow.tsx`（寬螢幕用 CSS subgrid 讓欄位跨列、跨分組對齊；手機維持單欄卡片），`TournamentList.tsx` 改用它；開發工具改由 `VITE_SHOW_DEVTOOLS=true` 才顯示（`compose.yml`、`.env.example`、`vite-env.d.ts`）
+- 人做了什麼：選整列式清單；選開發工具「加開關、預設隱藏」；AI 指出 S1 屬 B 的模組、專案規則是只新增不改，我決定由我改並請 B 審查；不做 code review
+- 驗證：biome、typecheck 通過；前端單元測試 84 檔、1,278 個全部通過；Chrome 無頭截圖 1024、1440 px；暫時的 Playwright 測試在 desktop、mobile-375 檢查沒有橫向捲動（2 passed）後刪除
+- 問題與修正：AI 第一版的四個欄位用自動寬度，截圖後自己發現兩個問題：每個狀態分組是各自的清單，不同分組的欄位沒有上下對齊；subgrid 的欄距被連結本身的 `gap-3` 覆蓋，欄位全擠到右邊。改為固定欄寬、每層 subgrid 再設欄距後重拍確認。另外第一次 375 px 截圖看起來右邊被切掉，查明是 Chrome 無頭模式的視窗最小寬度造成，改用 Playwright 的 mobile-375 才是真的手機寬度
+- 成熟度：L3（AI 提方案、實作並用截圖自我檢查，人決定方案與模組權屬）
+- 證據：commit `eaa613c`；spec 的 Implementation Notes
+
+### 2026-12-09｜設計＋程式／UI 改版｜S1 賽事列表改回卡片、分組兩兩並排
+
+- Story／範圍：S1 賽事列表版面（接續上一筆整列式清單）；spec `_bmad-output/implementation-artifacts/spec-s1-row-layout-and-devtools-toggle.md` 的「後續變更」
+- 工具：Claude Code（Opus 5.5）
+- 怎麼用：我看過整列式清單後截圖說不好看，要求改回上一版卡片、但兩場賽事一排，解決右半邊空白
+- AI 產出：刪除 `TournamentRow.tsx`、`TournamentList.tsx` 還原成上一版卡片；外層分組改成桌機兩欄格線，只有一場的分組佔半欄、相鄰兩組並排，兩場以上的分組佔滿整列、組內兩兩一排；卡片加 `h-full` 讓並排等高
+- 人做了什麼：否決整列式清單，指定「卡片＋兩場一排」的方向
+- 驗證：biome、tsc 通過；`tournament-pages.test.tsx` 21 個測試通過；Chrome 無頭 1440 px 截圖確認「開放報名」「賽程已公布」兩組並排
+- 問題與修正：上一版其實已是組內兩欄，右半邊空白的真正原因是每個狀態分組通常只有一場；AI 判斷若只把組內改兩欄不會改善，改成讓分組本身並排，同時保留依狀態分組與 h2 標題，既有測試不必改。限制：3 場的分組或夾在多場分組之間的單場分組仍會留半邊空白（維持狀態順序的取捨），已向使用者說明
+- 成熟度：L2（人定方向，AI 實作並截圖確認）
+- 證據：本次 commit；spec 的「後續變更」
