@@ -1048,3 +1048,15 @@
 - 問題與修正：#137 時 AI 把新規則直接寫成全域 CSS 與 Word 規則，只重新產生 F 檢查，沒有比對其他文件，所以沒發現 E 的表格路徑會從字中間斷開、期中 B、D 的分頁會改變；是 D 審查時重新產生 E、G 比對才發現
 - 成熟度：L3（依審查意見修改，以全部文件逐頁比對驗證）
 - 證據：PR 說明；commit：未記錄（尚未 commit）
+
+### 2026-12-11｜測試／測試報告｜F 畫面操作截圖改用固定名稱重截
+
+- Story／範圍：`docs/final/F-專案測試報告.md`〈壹、一〉的 38 張截圖（1.6 → 1.7）、`frontend/tests/shots/f-report.shots.ts`、`frontend/tests/e2e/support/bulk.ts`（A 的檔案，只新增函式）
+- 工具：Claude Code（Opus 5.5）＋ Playwright
+- 怎麼用：B 發現 F 截圖裡的賽事與隊名帶有「juxl」「tyjuxl」這類字尾，請 AI 查原因；AI 查出是截圖腳本沿用 e2e 的 `uniqueSuffix()`，B 決定改掉並重截
+- AI 產出：截圖腳本改用固定、好讀的名稱（賽事「FLOW 期末展示盃」、隊伍「學校＋電競隊」、隊員「第 N 隊選手 M」，網域避開示範資料的 example.com）；`bulk.ts` 新增 `createNamedRegisteredTeams`，既有函式不動；`playwright.config.ts` 改寫執行方式為獨立 compose 專案 `flow-shots`（全新資料庫，跑完 `down -v`）；重截 38 張、重新產生 F
+- 人做了什麼：決定改名稱並重截
+- 驗證：截圖腳本在全新資料庫跑了兩次，都是 1 passed（約 3 分鐘），腳本會檢查每一步的預期結果；biome 通過；逐張看了 7 張截圖，名稱都沒有亂數字尾
+- 問題與修正：第一次重截後看截圖，發現主辦方註冊的學校是國立政治大學（沿用 e2e 的 `ORGANIZER_SCHOOL`），社團卻叫「中央電競社」，前後對不上；AI 寫第一版時沒注意到，改成國立中央大學後重截，F 的 TC_1.0-4 測試資料一併修正
+- 成熟度：L3（AI 找出原因並依人的決定修改，以實跑截圖腳本驗證）
+- 證據：PR 說明；commit：未記錄（尚未 commit）
