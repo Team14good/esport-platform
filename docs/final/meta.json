@@ -23,7 +23,8 @@
     {
       "file": "F-專案測試報告.md",
       "title": "專案測試報告",
-      "title_en": "Software Test Report"
+      "title_en": "Software Test Report",
+      "layout": "test-report"
     },
     {
       "file": "G-AI應用文件.md",

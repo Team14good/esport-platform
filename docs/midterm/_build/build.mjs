@@ -82,7 +82,6 @@ body { font-family: var(--body-font); font-size: 12pt; line-height: 1.65; }
 .content th { background: #e8e8e8; font-weight: bold; text-align: center; }
 .content tr { break-inside: avoid; }
 .content code { font-family: Consolas, "Courier New", monospace; font-size: .88em; }
-.content td code { overflow-wrap: anywhere; }
 .content strong { font-weight: bold; }
 .figure { text-align: center; margin: .6em 0 .8em; break-inside: avoid; }
 #render-box, .figure { font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif; font-size: 16px; line-height: 1.5; text-indent: 0; }
@@ -90,11 +89,13 @@ body { font-family: var(--body-font); font-size: 12pt; line-height: 1.65; }
 .figure svg { display: inline-block; }
 .figure.shot { margin: .4em 0 .7em; }
 .figure.shot img { display: inline-block; max-width: 100%; max-height: 7cm; border: 1px solid #888; }
-.content .figure .caption { margin-top: .3em; font-family: var(--body-font); font-size: 10.5pt; }
-.content p.keep-next { break-after: avoid; margin-bottom: .2em; }
-.content h4 + table, .content h4 + table + table { break-inside: avoid; }
-.content table + p { break-before: avoid; }
-.content p.keep-prev { break-before: avoid; }
+/* 以下只對 meta.json 設 "layout": "test-report" 的文件（F）生效，其他文件的排版不變 */
+.content.layout-test-report td code { overflow-wrap: anywhere; }
+.content.layout-test-report .figure .caption { margin-top: .3em; font-family: var(--body-font); font-size: 10.5pt; }
+.content.layout-test-report p.keep-next { break-after: avoid; margin-bottom: .2em; }
+.content.layout-test-report h4 + table, .content.layout-test-report h4 + table + table { break-inside: avoid; }
+.content.layout-test-report table + p { break-before: avoid; }
+.content.layout-test-report p.keep-prev { break-before: avoid; }
 .figure.error { border: 2px solid #c00; color: #c00; padding: .5em; text-align: left; font-size: 10pt; white-space: pre-wrap; }
 .page-footer { position: absolute; left: 0; right: 0; bottom: 1.1cm; text-align: center; font-size: 10pt; font-family: var(--body-font); }
 .pagedjs_page { position: relative; }
@@ -147,7 +148,7 @@ const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來�
   try {
     // 1. Markdown 轉 HTML
     const content = document.createElement('section');
-    content.className = 'content';
+    content.className = 'content' + (doc.layout ? ' layout-' + doc.layout : '');
     // 圖檔引用先改成 data 屬性，避免瀏覽器去載入尚未排版的 PNG
     content.innerHTML = marked.parse(markdown, { gfm: true, breaks: true }).replace(/<img src="(figures\\/[^"]+)"/g, '<img data-figure="$1"').replace(/<img src="(shots\\/[^"]+)"/g, '<img data-shot="$1"');
 
@@ -262,7 +263,7 @@ const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來�
       const p = img.parentElement;
       (p.tagName === 'P' && p.childElementCount === 1 && !p.textContent.trim() ? p : img).replaceWith(fig);
     }
-    for (const p of content.querySelectorAll('p')) {
+    for (const p of doc.layout === 'test-report' ? content.querySelectorAll('p') : []) {
       if (p.childElementCount === 1 && p.firstElementChild.tagName === 'STRONG' && p.textContent.trim() === p.firstElementChild.textContent.trim()) p.classList.add('keep-next');
       // 「測試結果」與前一段同頁，不單獨落在頁首
       if (p.firstElementChild && p.firstElementChild.tagName === 'STRONG' && p.firstElementChild.textContent.trim() === '測試結果') p.classList.add('keep-prev');
@@ -289,7 +290,7 @@ const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來�
       }
     }
     // 圖（截圖、泳道圖、使用案例圖）後緊接的「圖 N　說明」段落併進圖框，圖與圖說不會分在兩頁
-    for (const fig of [...content.querySelectorAll('.figure')]) {
+    for (const fig of doc.layout === 'test-report' ? [...content.querySelectorAll('.figure')] : []) {
       const next = fig.nextElementSibling;
       if (next && next.tagName === 'P' && /^圖 \\d+　/.test(next.textContent)) {
         next.className = 'caption';
