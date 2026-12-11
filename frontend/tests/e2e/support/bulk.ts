@@ -169,6 +169,77 @@ export async function createRegisteredTeams(
   })
 }
 
+/** `createNamedRegisteredTeams` 的命名方式；隊伍與成員編號從 1 起算 */
+export type TeamNaming = {
+  team: (teamNo: number, schoolName: string) => string
+  member: (teamNo: number, memberNo: number) => TestAccount
+  gameAccountId: (teamNo: number, memberNo: number) => string
+}
+
+/**
+ * 與 `createRegisteredTeams` 相同的準備流程，但隊名、帳號與遊戲 ID 由呼叫端指定，
+ * 給報告截圖用：名稱固定、好讀，不帶亂數字尾，因此只能在全新的資料庫執行一次。
+ */
+export async function createNamedRegisteredTeams(
+  tournamentId: string,
+  game: GameConfig,
+  naming: TeamNaming,
+): Promise<BulkTeam[]> {
+  const schools = await call<{ id: string; name: string }[]>("GET", "/schools")
+  expect(schools.length).toBeGreaterThanOrEqual(game.teamCount)
+
+  const rosters = Array.from({ length: game.teamCount }, (_, teamIndex) =>
+    Array.from({ length: rosterLimit(game) }, (_, memberIndex) => ({
+      account: naming.member(teamIndex + 1, memberIndex + 1),
+      schoolId: schools[teamIndex].id,
+    })),
+  )
+  await inPool(rosters.flat(), 4, async ({ account, schoolId }) =>
+    call("POST", "/accounts", {
+      json: {
+        email: account.email,
+        password: account.password,
+        display_name: account.displayName,
+        school_id: schoolId,
+      },
+    }),
+  )
+  await markEmailsVerified(rosters.flat().map(({ account }) => account.email))
+
+  return inPool(rosters, 4, async (roster, teamIndex) => {
+    const members: BulkMember[] = []
+    for (const { account } of roster) {
+      members.push({ account, token: await apiLogin(account) })
+    }
+    const [captain, ...others] = members
+    const name = naming.team(teamIndex + 1, schools[teamIndex].name)
+    const team = await call<TeamDetail>(
+      "POST",
+      `/tournaments/${tournamentId}/teams`,
+      { token: captain.token, json: { name } },
+    )
+    for (const member of others) {
+      await call("POST", `/team-invites/${team.invite_token}/members`, {
+        token: member.token,
+      })
+    }
+    for (const [memberIndex, member] of members.entries()) {
+      await saveProfile(
+        team,
+        member,
+        naming.gameAccountId(teamIndex + 1, memberIndex + 1),
+        game.ranks[(teamIndex + memberIndex) % game.ranks.length].name,
+      )
+    }
+    if (teamIndex > 0) {
+      await call("POST", `/teams/${team.id}/submission`, {
+        token: captain.token,
+      })
+    }
+    return { id: team.id, name, captain }
+  })
+}
+
 export async function fetchRegistrationStatus(
   team: BulkTeam,
 ): Promise<TeamDetail["registration_status"]> {
