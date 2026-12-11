@@ -9,12 +9,12 @@ uc u2 2 3: 4.2 產生單淘汰對戰表<br>draw() → bracket.py
 uc u3 2 4: 4.5 排定場次時間<br>draw() → schedule.py
 uc u4 1 3.9: 2.5.2 修改場次時間<br>reschedule_match()
 uc u5 1 4.9: 1.5.3 指派、改派或收回裁判<br>assign_referee()
-uc u6 1 6.1: 3.8.2 抽籤後退賽<br>期中後（Story 4.5）
-uc u7 2 6.1: 3.8.4 候補遞補對戰表位置<br>期中後（Story 4.5）
+uc u6 1 6.1: 3.8.2 抽籤後退賽<br>retire_team()
+uc u7 2 6.1: 3.8.4 候補遞補對戰表位置<br>backfill_drawn_from_waitlist()
 org -- u1
 org -- u4
 org -- u5
-timer -- u1 : 期中後（Story 4.2）
+timer -- u1 : auto_draw_due()
 cap -- u6
 u9 ..> u1 : extend
 u8 ..> u1 : extend
