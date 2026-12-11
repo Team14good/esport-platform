@@ -1080,3 +1080,15 @@
 - 問題與修正：AI 先前說明範本差異時，只寫「我們的 G 沒有獨立的整合測試和端對端測試案例」，沒有講清楚 F 與 G 的分工；B 以為指的是 F，AI 才補充說明 F 寫測試本身、G 寫 AI 怎麼協助寫測試
 - 成熟度：L3（AI 依既有紀錄與 G 的格式產出，人決定範圍）
 - 證據：PR 說明；commit：未記錄（尚未 commit）
+
+### 2026-12-11｜專案管理與流程／文件｜依 D 的審查修正 #139（A～D 期末版）
+
+- Story／範圍：`docs/midterm/B-*.md`、`C-*.md`、`D-*.md` 與重新產生的 PDF、Word；#139 與 main 的合併
+- 工具：Claude Code（Opus 5.5）
+- 怎麼用：B 請 AI 處理 #139；AI 先合併 main 解開衝突，再逐條對照程式檢查 D 的審查意見後修改
+- AI 產出：修正 D 指出的 5 處與 2 處小地方：B 的 AUTO_DRAW_SKIP 說明、循序圖二的加鎖順序與 `submit_result()` 回傳型別；C 的退賽遞補通知（文字與循序圖補上 `MatchOpponentsDecided`）與退賽 API 權限；D 的 `unassign_referee_if_member()` 呼叫來源、CompetitionService 類別圖的 `disqualify()`、退賽說明與循序圖；三份文件的版本紀錄
+- 人做了什麼：D 審查並指出問題；B 決定處理
+- 驗證：逐條對照程式（`retirement.py:215-236`、`service.py:1631-1643` 與 1795、`router.py:340-358`、`notifications/rules.py` 的收件人），7 處都與 D 說的一致；重新產生 B、C、D，用 pdftotext 確認 PDF 中已有 `ScoreEntryState`、`MatchOpponentsDecided`，`MatchRead` 已不在 B
+- 問題與修正：這些錯是 AI 先前把 A～D 更新為期末版時留下或沒發現的，例如把 `BracketBackfilled` 寫成只在兩隊確定時發出、說 `unassign_referee_if_member()` 只有一個呼叫者，由 D 對照程式審查時發現。另外，AI 先前說 `.gitattributes` 的 `merge=union` 能避免紀錄檔衝突，但 GitHub 合併時不看這個設定，#139 因此顯示衝突，改在本機合併 main 解開
+- 成熟度：L3（AI 依人的審查意見修改，逐條對照程式驗證）
+- 證據：#139 的 commit 與審查回覆

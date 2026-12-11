@@ -18,7 +18,7 @@
 | 1.13 | 2026-11-18 | 其餘的圖全部對照程式標註：使用案例圖 1.0～7.0 的每個使用案例標出負責函式，期中後的標示 Story 編號；場次狀態圖的轉換標出函式與 worker，並註明由 `transition_match()` 與 `_MATCH_TRANSITIONS` 控制；ERD 的每個實體標出所在的檔案（資料表在各模組的 models.py，AUDIT_LOG 與 OUTBOX_EVENT 在 core/）；循序圖（二）（三）拆成 Router 與 Service 並標出 API 路徑、函式與 worker 工作 |
 | 1.14 | 2026-11-19 | 依 code review 修正：申訴期滿循序圖補上 worker 的 `confirm_expired_appeals()`；逾時判棄權標 worker 工作 `judge_forfeits`；申訴處理的函式標出實作檔 `appeals.py` |
 | 1.15 | 2026-11-19 | 依 PR #92 審查：輪空標註改為 `advance() → _confirm()`（`confirm_walkover()` 只用於取消資格）；送出報名循序圖與申訴循序圖的步驟順序、`lock_match()` 的所屬模組、回應箭頭與重新比賽的寫入內容對照程式修正；commit 改標 `worker/__init__.py` 的 `_run_item()`；使用案例圖補上漏標的函式與「報名截止自動抽籤」的期中後標示；期中後的實體與類別附上 Story 編號 |
-| 1.16 | 2026-12-11 | 依期末實作同步（50 個 Story 全部完成）：壹、五改為「實作範圍」，列出刻意不做與尚未處理的部分；拿掉各處「期中後」標示並補上對應的函式；ERD、資料表與類別圖依程式更新為 27 張資料表（新增 AUTO_DRAW_SKIP、DISBANDED_TEAM_MEMBER，ROUND_SETTING、RESULT_SCREENSHOT、NOTIFICATION、REGISTRATION 欄位對照程式修正）；賽事與報名狀態圖補上延長報名、取消、退回、撤回、解散與退賽的轉換函式；FR-4、8、9、10、17、18、19、22、25、28、31、34、35、37、38、39、41 補上 15 個期中後 Story 定案的規則；NFR-1、NFR-2 註明期末的壓力測試只作補充量測 |
+| 1.16 | 2026-12-11 | 依期末實作同步（50 個 Story 全部完成）：壹、五改為「實作範圍」，列出刻意不做與尚未處理的部分；拿掉各處「期中後」標示並補上對應的函式；ERD、資料表與類別圖依程式更新為 27 張資料表（新增 AUTO_DRAW_SKIP、DISBANDED_TEAM_MEMBER，ROUND_SETTING、RESULT_SCREENSHOT、NOTIFICATION、REGISTRATION 欄位對照程式修正）；賽事與報名狀態圖補上延長報名、取消、退回、撤回、解散與退賽的轉換函式；FR-4、8、9、10、17、18、19、22、25、28、31、34、35、37、38、39、41 補上 15 個期中後 Story 定案的規則；NFR-1、NFR-2 註明期末的壓力測試只作補充量測；依審查修正：AUTO_DRAW_SKIP 說明改為正取補足後仍會自動抽籤，循序圖二補上先鎖賽事、`submit_result()` 回傳改為 `ScoreEntryState` |
 
 # 壹、系統整體概述
 
@@ -1262,7 +1262,7 @@ CHECK 約束：mode 為 custom 若且唯若 invite_token 不為空；尚未開�
 | accepted_teams | INTEGER |  | 判定當下的正取隊數（0 或 1） |
 | skipped_at | TIMESTAMPTZ |  | 判定時間 |
 
-唯一鍵：（tournament_id, registration_end）。報名截止後正取不足 2 隊時，worker 不抽籤，寫入本表並通知主辦方；之後的週期不再處理同一次截止，主辦方只收到一次通知。主辦方延長報名後，報名截止時間改變，再次截止時會重新嘗試自動抽籤。
+唯一鍵：（tournament_id, registration_end）。報名截止後正取不足 2 隊時，worker 不抽籤，寫入本表並通知主辦方；同一次截止只通知一次，但 worker 之後的週期仍會檢查，正取補到 2 隊後照常自動抽籤。主辦方延長報名後，報名截止時間改變，再次截止時會重新嘗試自動抽籤。
 
 ### （二十七）DISBANDED_TEAM_MEMBER 解散隊伍的原隊員
 
@@ -1543,7 +1543,7 @@ sequenceDiagram
 
 ### （二）裁判登錄比分與送出系列結果
 
-下圖描述裁判逐局登錄比分、送出系列結果，以及申訴期滿後由 worker 自動確認並推進晉級的過程。任何對場次的寫入都先鎖住該場次列，避免同時操作互相覆蓋。
+下圖描述裁判逐局登錄比分、送出系列結果，以及申訴期滿後由 worker 自動確認並推進晉級的過程。任何對場次的寫入都先鎖賽事列、再鎖該場次列，避免同時操作互相覆蓋，也避免與先鎖賽事的退賽互等而死結。
 
 ```mermaid
 sequenceDiagram
@@ -1556,7 +1556,7 @@ sequenceDiagram
   loop 每打完一局
     Ref->>R: PUT /tournaments/{id}<br/>/matches/{id}/games/{n}
     R->>S: record_game()
-    S->>DB: lock_match() 鎖住場次列<br/>檢查裁判身分與勝局門檻
+    S->>DB: lock_tournament()、lock_match()<br/>鎖住賽事列與場次列<br/>檢查裁判身分與勝局門檻
     S->>DB: 寫入局結果與 audit.record()<br/>第一局時 transition_match()<br/>轉為進行中
     S-->>R: ScoreEntryState
     R->>DB: session.commit()
@@ -1564,8 +1564,8 @@ sequenceDiagram
   end
   Ref->>R: POST /tournaments/{id}<br/>/matches/{id}/submit
   R->>S: submit_result()
-  S->>DB: lock_match() 鎖住場次列<br/>transition_match() 轉為申訴期<br/>記錄送出者與申訴期限
-  S-->>R: MatchRead
+  S->>DB: lock_tournament()、lock_match()<br/>鎖住賽事列與場次列<br/>transition_match() 轉為申訴期<br/>記錄送出者與申訴期限
+  S-->>R: ScoreEntryState
   R->>DB: session.commit()
   R-->>Ref: 申訴期開始倒數
   Note over DB,W: 申訴期滿（預設 30 分鐘）

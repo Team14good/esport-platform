@@ -14,7 +14,7 @@
 | 1.9 | 2026-11-18 | 軟體架構圖標出各層的程式位置；各模組類別圖的每個類別標出所在檔案；取消資格循序圖標出 API 路徑、Router 與函式 |
 | 1.10 | 2026-11-19 | 取消資格循序圖註明 `disqualify()` 由 `service.py` 轉發至 `disqualification.py`（依 code review）；逐張對照後，`Registration.avg_rank_score` 與 `PriorityWindowSettlement.priority_school_ids` 的型別改為與程式一致 |
 | 1.11 | 2026-11-19 | 依 PR #92 審查：佔位類別補上所在檔案；屬性型別後的「?」標示可為空的欄位（依程式的型別註記）；加鎖說明補上 `advance()` 鎖整個對戰表 |
-| 1.12 | 2026-12-11 | 依期末實作同步（50 個 Story 全部完成）：原貳、九列出的 15 個 Story 併入各模組，刪除貳、九。新增實體 RoundSetting、DisbandedTeamMember、ResultScreenshot、AutoDrawSkip、Notification 與 Tournament、Registration 的新欄位；補上修改與取消賽事、分輪 BO、操作紀錄查詢、報名連結、撤回與退回報名、提高名額、隊員異動與解散、公開正取名單、自動抽籤、抽籤後退賽遞補、結算截圖、申訴逾期提醒與通知中心的公開函式；notifications 新增收件規則登錄（registry、rules）類別圖；貳、八補上新的跨模組呼叫與退賽遞補循序圖，worker 改為十個工作；列舉新增 AllocationMode、SubmitAllocation 與 AllocationPhase 的 custom；改寫原本「期中」「目前」的描述 |
+| 1.12 | 2026-12-11 | 依期末實作同步（50 個 Story 全部完成）：原貳、九列出的 15 個 Story 併入各模組，刪除貳、九。新增實體 RoundSetting、DisbandedTeamMember、ResultScreenshot、AutoDrawSkip、Notification 與 Tournament、Registration 的新欄位；補上修改與取消賽事、分輪 BO、操作紀錄查詢、報名連結、撤回與退回報名、提高名額、隊員異動與解散、公開正取名單、自動抽籤、抽籤後退賽遞補、結算截圖、申訴逾期提醒與通知中心的公開函式；notifications 新增收件規則登錄（registry、rules）類別圖；貳、八補上新的跨模組呼叫與退賽遞補循序圖，worker 改為十個工作；列舉新增 AllocationMode、SubmitAllocation 與 AllocationPhase 的 custom；改寫原本「期中」「目前」的描述；依審查修正：`unassign_referee_if_member()` 補上 `retirement.py` 呼叫，CompetitionService 類別圖補上 `disqualify()`，退賽說明與循序圖補上 `MatchOpponentsDecided` |
 
 # 壹、系統簡介
 
@@ -706,6 +706,7 @@ classDiagram
     +get_result_screenshot_state(tournament_id, match_id, account_id)
     +retire_team(team_id, account_id) RetireResult
     +get_retirement_status(team_id, account_id) RetirementStatus
+    +disqualify(tournament_id, team_id, actor_id)
     +reschedule_match(tournament_id, match_id, actor_id, scheduled_at)
     +assign_referee(tournament_id, match_id, actor_id, referee_account_id)
     +unassign_referee(tournament_id, match_id, actor_id)
@@ -815,13 +816,13 @@ classDiagram
 3. 任何 Match 的寫入都先 `lock_match()`，鎖住後再檢查狀態與期限；同時需要賽事鎖時，先鎖賽事、再依 id 遞增鎖場次（AD-6）。會連鎖到下一場或賽事狀態的流程（`auto_confirm_expired()`、判棄權、處理申訴後的 `advance()`）先鎖賽事列，`advance()` 再依 id 遞增鎖住整個對戰表的場次。
 4. 場次狀態只能經 `transition_match()` 改變，依《軟體需求分析文件》場次狀態圖的轉換表檢查（AD-11）；「已取消」只用於準決賽沒有產生勝隊時的季軍賽。
 5. 棄權期限：`start_forfeit_clock()` 在場次兩隊都確定時設定 `forfeit_deadline`＝max（預定開始時間, 現在）＋棄權時限。`draw()` 為所有兩隊都已確定的場次呼叫（第一輪，以及兩支輪空隊伍在第二輪相遇的場次）；之後由 `advance()` 與頂替在填入第二支隊伍時呼叫；`reschedule_match()` 會重算。隊伍未確定時 `forfeit_deadline` 為空，worker 不會選到它，`check_in()` 也拒絕報到（`MATCH_TEAMS_PENDING`）。前一場申訴未處理時的「暫停」就是這個狀況，不需要額外的狀態。
-6. `advance()` 在場次確認後依 `progression.advance()` 的結果把勝隊填入下一場、準決賽敗隊填入季軍賽（`loser_next_match_id`）。若下一場某一方確定不會有隊伍，把該場以 `walkover` 確認並繼續推進；準決賽沒有產生勝隊時，季軍賽轉為「已取消」。填位後由私有的 `_unassign_if_member()` 檢查新填入的那一隊：指派的裁判是它的隊員時，取消該場的指派並發出 `RefereeUnassigned`。公開的 `unassign_referee_if_member()` 檢查場次兩隊，只在取消資格頂替後由 `disqualification.py` 呼叫。
+6. `advance()` 在場次確認後依 `progression.advance()` 的結果把勝隊填入下一場、準決賽敗隊填入季軍賽（`loser_next_match_id`）。若下一場某一方確定不會有隊伍，把該場以 `walkover` 確認並繼續推進；準決賽沒有產生勝隊時，季軍賽轉為「已取消」。填位後由私有的 `_unassign_if_member()` 檢查新填入的那一隊：指派的裁判是它的隊員時，取消該場的指派並發出 `RefereeUnassigned`。公開的 `unassign_referee_if_member()` 檢查場次兩隊，由 `disqualification.py` 在取消資格頂替後呼叫，也由 `retirement.py` 在退賽或取消資格的遞補隊接手位置後呼叫。
 7. `record_game()` 在兩隊都報到前拒絕登錄（FR-26），`submit_result()` 在尚無一隊達到勝局門檻時拒絕送出（FR-27）；送出前可用 `delete_game()` 刪除最後的局。`submit_result()` 寫入 `submitted_by` 與 `submitted_at`，場次進入申訴期；場次變為已確認時寫入 `confirmed_at`。申訴更正的處理者記在 Appeal，不覆寫原送出者。各種結果類型的欄位填法見《軟體需求分析文件》的 MATCH 資料表。
 8. `assign_referee()` 呼叫 `is_referee()` 確認帳號是此賽事的裁判，並經 RegistrationPort 拒絕指派到其隊伍參賽的場次；結果寫入 `referee_account_id`。送出系列結果前，主辦方可以改派（再次呼叫 `assign_referee()`）或以 `unassign_referee()` 收回指派；收回後由主辦方代登，已登錄的局保留。
 9. `disqualify()` 一開始就鎖賽事列，再依 id 遞增鎖住對戰表的場次；接著以 `_plan()` 唯讀判斷該隊處境與處理方式，然後呼叫 registration 的 `disqualify_registration()` 更新報名狀態，最後才寫入對戰表（AD-4）。任何拒絕都在 `_plan()` 發生，不改任何資料。`service.py` 的 `disqualify()` 先交給 `retirement.disqualify()`：隊伍沒有已確認的場次、唯一未結束的場次待開打時由它處理，有候補就由候補第 1 位接手位置（與退賽相同，見第 12 點），沒有候補以 `disqualified` 判對手獲勝；其他情況交給 `disqualification.disqualify()`。`disqualification.py` 的規則為：還沒比過且對手已在場，以 `disqualified` 判對手獲勝；對手尚未確定時回 409 `DISQUALIFY_OPPONENT_PENDING`，不改任何資料；已贏過時由最近一場輸給它的隊伍頂替，該場若是取消資格勝則判對手獲勝，輪空勝場略過往前找；決賽與季軍賽的處理見《軟體需求分析文件》FR-22。
 10. `start_due_tournament()`、判棄權與 `auto_confirm_expired()` 由 worker 呼叫，每筆一個交易，可重複執行。`start_due_tournament()` 在最早場次開放報到時呼叫 `transition_tournament()` 轉為進行中，並以 `Bracket.start_handled_at` 記錄已處理。這些工作都先檢查賽事狀態，已取消或已結束的賽事一律略過。
 11. `auto_draw_due()` 由 worker 呼叫，經 tournaments 的 `list_closed_tournament_ids()` 找出報名截止、還沒抽籤的賽事，每個候選在 savepoint 中交給 `auto_draw()`，某一場出錯只回滾那一場。`auto_draw()` 與手動的 `draw()` 共用同一段建立對戰表的程式，操作者為系統；先鎖賽事再重新檢查，已有對戰表時不做任何事，所以與手動抽籤同時發生也只抽一次。正取不足 2 隊時不抽籤，寫入 AutoDrawSkip 與操作紀錄並發出 `AutoDrawSkipped` 通知主辦方；之後正取補足，下一輪照常抽籤。
-12. `retire_team()` 由隊長在抽籤後退賽：先鎖賽事、再依 id 遞增鎖住對戰表的全部場次，在鎖內確認隊伍沒有已確認的場次、唯一未結束的場次待開打且沒有人報到，才依序呼叫 registration 的 `retire_registration()` 與 `backfill_drawn_from_waitlist()`。有候補時由遞補隊接手同一個位置，收回衝突的裁判指派，兩隊確定時重設棄權期限，並發出 `BracketBackfilled`；沒有候補時移出退賽隊，該場以 `walkover` 確認、對手晉級，並發出 `OpponentRetired`。對手未定又沒有候補時拒絕（409 `TEAM_NOT_RETIRABLE`）。`get_retirement_status()` 只讀判斷，供 S17 決定是否顯示退賽按鈕。
+12. `retire_team()` 由隊長在抽籤後退賽：先鎖賽事、再依 id 遞增鎖住對戰表的全部場次，在鎖內確認隊伍沒有已確認的場次、唯一未結束的場次待開打且沒有人報到，才依序呼叫 registration 的 `retire_registration()` 與 `backfill_drawn_from_waitlist()`。有候補時由遞補隊接手同一個位置，收回衝突的裁判指派，並發出 `BracketBackfilled`；兩隊確定時另外重設棄權期限並發出 `MatchOpponentsDecided`；沒有候補時移出退賽隊，該場以 `walkover` 確認、對手晉級，並發出 `OpponentRetired`。對手未定又沒有候補時拒絕（409 `TEAM_NOT_RETIRABLE`）。`get_retirement_status()` 只讀判斷，供 S17 決定是否顯示退賽按鈕。
 13. 結算截圖只是佐證：`upload_result_screenshot()` 先鎖賽事與場次，只接受系列結果已送出後由勝隊隊長上傳（409 `RESULT_NOT_SUBMITTED`、403 `WINNING_CAPTAIN_REQUIRED`），再經 `core.storage` 存檔；`visible_at()` 只在上傳隊伍仍是目前的勝隊、且上傳時間不早於這次送出結果時公開。確認與晉級流程都不讀這張表。
 
 ## 六、申訴與檢舉模組 disputes
@@ -1098,8 +1099,11 @@ sequenceDiagram
   C->>RS: registration_port.retire_registration()<br/>已參賽 → 退賽
   C->>RS: registration_port.backfill_drawn_from_waitlist()<br/>候補第 1 位 → 已參賽
   alt 有候補
-    C->>DB: 遞補隊接手同一個位置、收回衝突的裁判，<br/>兩隊確定時重設棄權期限
+    C->>DB: 遞補隊接手同一個位置、收回衝突的裁判
     C->>DB: events.publish(BracketBackfilled)
+    opt 兩隊都確定
+      C->>DB: 重設棄權期限<br/>events.publish(MatchOpponentsDecided)
+    end
   else 沒有候補
     C->>DB: 移出退賽隊，以 walkover 確認、對手晉級
     C->>DB: events.publish(OpponentRetired)

@@ -15,7 +15,7 @@
 | 1.10 | 2026-11-18 | 系統架構圖標出各服務的程式位置（compose.yml、frontend/src、backend/app/main.py、worker/jobs.py、alembic、core/storage.py、notifications/email.py）；模組依賴圖標出 backend/app/modules/ 下的目錄與事件寫入的 core/events.py |
 | 1.11 | 2026-11-18 | 分層架構圖、送出報名與申訴期滿自動確認的循序圖、事件與通知流程圖標出程式檔與函式（router.py、service.py、repository.py、worker/jobs.py、core/*.py） |
 | 1.12 | 2026-11-19 | 依 PR #92 審查：申訴期滿自動確認的加鎖順序改為與程式一致（先鎖賽事、再鎖本場，確認時 `advance()` 才鎖整個對戰表）；送出報名循序圖的判定改為先轉已送出・待分配、先搶期才判定；commit 改標 `worker/__init__.py` 的 `_run_item()` |
-| 1.13 | 2026-12-11 | 依期末實作同步（50 個 Story 全部完成）：描述期中現況與「期中後」的寫法改為期末現況；更新模組資料（RoundSetting、DisbandedTeamMember、AutoDrawSkip、ResultScreenshot、Notification）、worker 的 10 個工作、事件與通知現況（24 種事件登錄收件規則）、權限例外（tournaments 的 8 個主辦方端點）、狀態機、主要 API（95 個端點）、前端路由（34 個頁面）、示範資料與技術版本（依鎖定檔）；新增參、二的自動抽籤、延長報名與申訴逾期提醒，參、七抽籤後退賽與遞補，參、八結算截圖，陸的壓力測試觀察 |
+| 1.13 | 2026-12-11 | 依期末實作同步（50 個 Story 全部完成）：描述期中現況與「期中後」的寫法改為期末現況；更新模組資料（RoundSetting、DisbandedTeamMember、AutoDrawSkip、ResultScreenshot、Notification）、worker 的 10 個工作、事件與通知現況（24 種事件登錄收件規則）、權限例外（tournaments 的 8 個主辦方端點）、狀態機、主要 API（95 個端點）、前端路由（34 個頁面）、示範資料與技術版本（依鎖定檔）；新增參、二的自動抽籤、延長報名與申訴逾期提醒，參、七抽籤後退賽與遞補，參、八結算截圖，陸的壓力測試觀察；依審查修正：退賽遞補的通知補上兩隊確定時的 `MatchOpponentsDecided`（文字與循序圖），退賽 API 的權限改為 `GET` 隊員、`POST` 隊長 |
 
 # 壹、系統簡介
 
@@ -435,8 +435,11 @@ sequenceDiagram
   C->>R: backfill_drawn_from_waitlist()<br/>取候補第 1 位
   alt 有候補
     C->>DB: 遞補隊接手同一個位置<br/>報名轉為已參賽
-    C->>C: 兩隊確定時 start_forfeit_clock()
-    C->>DB: events.publish(BracketBackfilled)
+    C->>DB: events.publish(BracketBackfilled)<br/>通知遞補隊全員
+    opt 兩隊都確定
+      C->>C: start_forfeit_clock()
+      C->>DB: events.publish(MatchOpponentsDecided)<br/>通知兩隊隊長
+    end
   else 沒有候補
     C->>DB: 該場以 walkover 確認<br/>advance() 對手晉級
     C->>DB: events.publish(OpponentRetired)
@@ -446,7 +449,7 @@ sequenceDiagram
 
 1. **加鎖與檢查**：先鎖賽事、再依 id 遞增鎖住對戰表全部場次（AD-6），在鎖內確認隊伍沒有已確認的場次、唯一未結束的場次是待開打，且雙方都還沒報到；任何拒絕都在寫入前發生，回 409 `TEAM_NOT_RETIRABLE`。
 2. **先釋出名額、再取候補**：registration 先把退賽隊轉為退賽，讓該校的名額先釋出，再取候補第 1 位。校園賽的順位依平均段位積分、送出時間、報名 id，每校正取與已參賽合計不超過 2 隊；自訂賽事取最早送出的候補，不限每校隊數（AD-20）。
-3. **遞補**：有候補時由遞補隊接手同一個位置，報名直接轉為已參賽；兩隊都確定時重設棄權期限（AD-7）並通知遞補隊全員（`BracketBackfilled`）。沒有候補時該場以 `walkover` 確認、對手晉級，並以 `OpponentRetired` 通知對手隊長。輪空隊伍的對手還沒確定又沒有候補時拒絕退賽：移出後那一方永遠不會有隊伍，晉級規則沒有「這一方不會有隊伍」的標記，要等對手確定。
+3. **遞補**：有候補時由遞補隊接手同一個位置，報名直接轉為已參賽，並通知遞補隊全員（`BracketBackfilled`）；兩隊都確定時另外重設棄權期限（AD-7），並以 `MatchOpponentsDecided` 通知兩隊隊長對手與時間。沒有候補時該場以 `walkover` 確認、對手晉級，並以 `OpponentRetired` 通知對手隊長。輪空隊伍的對手還沒確定又沒有候補時拒絕退賽：移出後那一方永遠不會有隊伍，晉級規則沒有「這一方不會有隊伍」的標記，要等對手確定。
 4. **與取消資格共用**：主辦方查證檢舉屬實而取消資格時，若隊伍符合同樣的條件（沒有已確認場次、唯一未結束的場次待開打），改走同一套遞補，並刪除被取消隊伍的報到；沒有候補時維持以 `disqualified` 判對手獲勝。第一場已開打或已贏過的隊伍，仍由 `disqualification.py` 判對手獲勝、不遞補。
 
 ## 八、結算截圖與檔案儲存
@@ -498,7 +501,7 @@ sequenceDiagram
 | 場次管理 | `GET /tournaments/{id}/manage/matches`、`PATCH /tournaments/{id}/matches/{mid}/schedule`、`PUT`／`DELETE /tournaments/{id}/matches/{mid}/referee` | competition | 主辦方 |
 | 場次進行 | `GET /tournaments/{id}/matches/{mid}`、`GET`／`POST .../check-in`、`GET .../score-entry`、`PUT`／`DELETE .../games/{game_no}`、`POST .../submit`、`GET /me/next-matches`、`GET /me/referee/matches` | competition | 公開／隊長／裁判 |
 | 結算截圖 | `PUT`／`GET /tournaments/{id}/matches/{mid}/result-screenshot`、`GET .../result-screenshot-state` | competition | 勝隊隊長／公開／登入 |
-| 抽籤後退賽 | `GET`／`POST /teams/{id}/retirement` | competition | 隊長 |
+| 抽籤後退賽 | `GET`／`POST /teams/{id}/retirement` | competition | 隊員（`GET`）／隊長（`POST`） |
 | 申訴 | `GET .../appeal-state`、`POST .../appeals`、`GET .../appeal-result`、`GET /organizer/tournaments/{id}/appeals`、`POST /organizer/tournaments/{id}/matches/{mid}/appeal-resolution`、`GET .../replay-window`、`GET /organizer/appeals/{id}/attachment` | disputes | 隊長／主辦方／公開 |
 | 檢舉 | `GET /tournaments/{id}/reportable-teams`、`POST /tournaments/{id}/reports`、`GET /organizer/tournaments/{id}/reports`、`POST /organizer/reports/{id}/resolution`、`GET /organizer/reports/{id}/attachment`、`GET /teams/{id}/disqualification` | disputes | 隊長／主辦方 |
 | 待處理清單 | `GET /organizer/tournaments/{id}/open-disputes` | disputes | 主辦方 |
