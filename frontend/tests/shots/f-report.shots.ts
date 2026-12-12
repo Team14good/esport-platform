@@ -8,16 +8,15 @@ import type { BrowserContext, Page } from "@playwright/test"
 
 import {
   logIn,
-  newTestAccount,
   platformAdmin,
   registerVerifiedAccount,
   signUp,
-  uniqueSuffix,
+  type TestAccount,
   verifyEmail,
 } from "../e2e/support/accounts"
 import {
   type BulkTeam,
-  createRegisteredTeams,
+  createNamedRegisteredTeams,
   fetchBracket,
   fetchRegistrationStatus,
   findTeam,
@@ -38,7 +37,6 @@ import {
   assignRefereeOnPage,
   createRefereeInvite,
 } from "../e2e/support/matchday"
-import { ORGANIZER_SCHOOL } from "../e2e/support/organizer"
 import { apiSubmitRegistration } from "../e2e/support/withdraw"
 import { cancelEarlierShotTournaments } from "./cleanup"
 
@@ -65,6 +63,17 @@ const GAME: GameConfig = {
   ],
 }
 const TOURNAMENT_PREFIX = "FLOW 期末展示盃"
+// 截圖裡的名稱固定、好讀，不帶亂數字尾，所以要在全新的資料庫執行（見 playwright.config.ts）。
+// 網域避開示範資料的 example.com（示範帳號 organizer@、team01-m1@ 等已經存在）。
+const EMAIL_DOMAIN = "flow-esports.tw"
+// 主辦方是中央電競社，學校選中央大學（E2E 的主辦方用政治大學，這裡不沿用）
+const ORGANIZER_SCHOOL = "國立中央大學"
+const PASSWORD = "flow-shots-2026"
+const account = (local: string, displayName: string): TestAccount => ({
+  email: `${local}@${EMAIL_DOMAIN}`,
+  password: PASSWORD,
+  displayName,
+})
 const REJECT_REASON = "段位截圖與申報段位不符，請重新上傳"
 
 test.describe.configure({ mode: "serial" })
@@ -80,8 +89,6 @@ async function shot(page: Page, name: string, options: { top?: boolean } = {}) {
 
 test("F 畫面操作個案截圖", async ({ newRoleContext }) => {
   test.setTimeout(40 * 60_000)
-  const suffix = uniqueSuffix()
-  const short = suffix.slice(-4)
   await cancelEarlierShotTournaments(TOURNAMENT_PREFIX)
 
   /** 每個角色一個明亮版的 browser context */
@@ -106,7 +113,7 @@ test("F 畫面操作個案截圖", async ({ newRoleContext }) => {
   const adminPage = await loggedIn("平台管理員", platformAdmin())
 
   // ── （一）identity ＋（六）notifications ──────────────────────────
-  const organizer = newTestAccount("organizer")
+  const organizer = account("organizer", "中央電競社主辦人")
   const organizerPage = await lightPage("主辦方")
 
   await test.step("TC_1.0-4 訪客註冊帳號", async () => {
@@ -154,7 +161,7 @@ test("F 畫面操作個案截圖", async ({ newRoleContext }) => {
     await organizerPage.goto("/organizer/apply")
     await organizerPage
       .getByLabel("社團名稱", { exact: true })
-      .fill(`中央電競社 ${short}`)
+      .fill("中央電競社")
     await shot(organizerPage, "TC_1.0-6a")
     await organizerPage.getByRole("button", { name: "送出申請" }).click()
     await expect(
@@ -209,7 +216,7 @@ test("F 畫面操作個案截圖", async ({ newRoleContext }) => {
   })
 
   // ── （二）tournaments ──────────────────────────────────────────
-  const tournamentName = `${TOURNAMENT_PREFIX} ${short}`
+  const tournamentName = TOURNAMENT_PREFIX
   let tournamentId = ""
 
   await test.step("TC_2.0-3 主辦方建立賽事", async () => {
@@ -291,7 +298,7 @@ test("F 畫面操作個案截圖", async ({ newRoleContext }) => {
   })
 
   // 裁判先接受邀請，之後指派場次
-  const referee = newTestAccount("referee")
+  const referee = account("referee", "賽事裁判")
   const refereePage = await lightPage("裁判")
   await test.step("準備：裁判註冊並接受邀請", async () => {
     await registerVerifiedAccount(refereePage, referee)
@@ -301,8 +308,8 @@ test("F 畫面操作個案截圖", async ({ newRoleContext }) => {
 
   // ── （三）registration ─────────────────────────────────────────
   await test.step("TC_3.0-3 隊長建立隊伍並以邀請連結邀請隊員", async () => {
-    const captain = newTestAccount("captain")
-    const player = newTestAccount("player")
+    const captain = account("captain", "中央一隊隊長")
+    const player = account("player", "中央一隊選手")
     const captainPage = await lightPage("建隊的隊長")
     const playerPage = await lightPage("受邀的選手")
     await signUp(captainPage, captain)
@@ -311,7 +318,7 @@ test("F 畫面操作個案截圖", async ({ newRoleContext }) => {
     await verifyEmail(playerPage, player)
     await logIn(captainPage, captain)
     await logIn(playerPage, player)
-    const teamName = `中央一隊 ${short}`
+    const teamName = "中央一隊"
     const inviteUrl = await createTeam(captainPage, tournamentId, teamName)
     await shot(captainPage, "TC_3.0-3a")
     await playerPage.goto(inviteUrl)
@@ -331,7 +338,15 @@ test("F 畫面操作個案截圖", async ({ newRoleContext }) => {
 
   let teams: BulkTeam[] = []
   await test.step("準備：8 隊報名（第 1 隊留給畫面送出）", async () => {
-    teams = await createRegisteredTeams(tournamentId, GAME, suffix)
+    teams = await createNamedRegisteredTeams(tournamentId, GAME, {
+      team: (_, schoolName) => `${schoolName}電競隊`,
+      member: (teamNo, memberNo) =>
+        account(
+          `team${String(teamNo).padStart(2, "0")}-m${memberNo}`,
+          `第 ${teamNo} 隊選手 ${memberNo}`,
+        ),
+      gameAccountId: (teamNo, memberNo) => `Team${teamNo}-Player${memberNo}`,
+    })
   })
 
   await test.step("TC_3.0-4 隊長送出報名", async () => {

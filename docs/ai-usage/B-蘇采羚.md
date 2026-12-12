@@ -1049,6 +1049,26 @@
 - 成熟度：L3（依審查意見修改，以全部文件逐頁比對驗證）
 - 證據：PR 說明；commit：未記錄（尚未 commit）
 
+### 2026-12-11｜專案管理與流程／文件｜A～D 對照範本並更新為期末版
+
+- Story／範圍：`docs/midterm/` 的 A～D（期中後 15 個 Story：1.6、2.3、2.5、2.6、2.8、3.7～3.11、4.2、4.5、4.7、5.7、6.3）
+- 工具：Claude Code（Opus 5.5）＋子代理
+- 怎麼用：先請 AI 把去年範本（114 學年第 2 組）A～G 的 PDF 與我們的 PDF 抽成文字，比對目錄、封面與頁尾；再請 AI 把 A～D 更新為期末版，AI 派四個子代理各改一份，依程式、`sprint-status.yaml`、spec 與 git log 改寫，完成後由主 session 交叉檢查並重新排版
+- AI 產出：範本比對結果（七份章節都對得上，列出差異）；A 1.6、B 1.16、C 1.13、D 1.12 四份更新（約 750 行新增、300 行刪除），B 的 8 個使用案例圖與泳道圖原始碼；`meta.json` 改為期末；重新產生 4 份 PDF 與 Word
+- 人做了什麼：決定先更新內容再改封面；看完 PDF 後決定 A 的角色表不動、只改說明，不加 E～G 的負責人；決定把待決事項交給組員在 PR 上討論
+- 驗證：排版程式沒有畫圖錯誤；用 grep 確認 B、C、D 沒有使用 D 列出的 7 個舊預定函式名稱，剩下的「期中」字樣都是在描述歷史；資料表 27 張、API 95 個端點、worker 10 個工作由子代理對照程式計數；逐張看 B 改過的使用案例圖與泳道圖。沒有逐頁人工核對全部內文
+- 問題與修正：(1) AI 比對範本後，只建議把 A～D 的封面與檔名改成期末，沒有先檢查內文；B 問「A～D 內容是期末版的嗎」，AI 才查到四份文件最後更新在 11/19、「期中」共出現 93 次，改為先更新內容。(2) 子代理把多個函式名稱寫在同一行，使用案例圖 3.2.1 與泳道圖的 `disband_team()`、`update_player_profile()` 從字中間斷行，看 PNG 時發現，改成一行一個函式。(3) 改 `meta.json` 時用 Python 字串替換，沒有比對到卻沒有報錯，AI 回頭檢查檔案時才發現，改用編輯工具。(4) 子代理在報告中列出 6 項與 PRD、架構或範本不一致的地方（FR-37 未實作、AD-10 例外、FR-17 遞補順序等），沒有自行決定，交由組員確認
+- 成熟度：L4（多個子代理分工改寫，主 session 交叉檢查與排版驗證，人在 checkpoint 決策）
+### 2026-12-11｜測試／測試報告｜F 畫面操作截圖改用固定名稱重截
+
+- Story／範圍：`docs/final/F-專案測試報告.md`〈壹、一〉的 38 張截圖（1.6 → 1.7）、`frontend/tests/shots/f-report.shots.ts`、`frontend/tests/e2e/support/bulk.ts`（A 的檔案，只新增函式）
+- 工具：Claude Code（Opus 5.5）＋ Playwright
+- 怎麼用：B 發現 F 截圖裡的賽事與隊名帶有「juxl」「tyjuxl」這類字尾，請 AI 查原因；AI 查出是截圖腳本沿用 e2e 的 `uniqueSuffix()`，B 決定改掉並重截
+- AI 產出：截圖腳本改用固定、好讀的名稱（賽事「FLOW 期末展示盃」、隊伍「學校＋電競隊」、隊員「第 N 隊選手 M」，網域避開示範資料的 example.com）；`bulk.ts` 新增 `createNamedRegisteredTeams`，既有函式不動；`playwright.config.ts` 改寫執行方式為獨立 compose 專案 `flow-shots`（全新資料庫，跑完 `down -v`）；重截 38 張、重新產生 F
+- 人做了什麼：決定改名稱並重截
+- 驗證：截圖腳本在全新資料庫跑了兩次，都是 1 passed（約 3 分鐘），腳本會檢查每一步的預期結果；biome 通過；逐張看了 7 張截圖，名稱都沒有亂數字尾
+- 問題與修正：第一次重截後看截圖，發現主辦方註冊的學校是國立政治大學（沿用 e2e 的 `ORGANIZER_SCHOOL`），社團卻叫「中央電競社」，前後對不上；AI 寫第一版時沒注意到，改成國立中央大學後重截，F 的 TC_1.0-4 測試資料一併修正
+- 成熟度：L3（AI 找出原因並依人的決定修改，以實跑截圖腳本驗證）
 ### 2026-12-11｜測試／測試報告｜G〈參、系統測試〉補整合測試與端對端測試案例
 
 - Story／範圍：`docs/final/G-AI應用文件.md`（1.1 → 1.2）
@@ -1060,3 +1080,15 @@
 - 問題與修正：AI 先前說明範本差異時，只寫「我們的 G 沒有獨立的整合測試和端對端測試案例」，沒有講清楚 F 與 G 的分工；B 以為指的是 F，AI 才補充說明 F 寫測試本身、G 寫 AI 怎麼協助寫測試
 - 成熟度：L3（AI 依既有紀錄與 G 的格式產出，人決定範圍）
 - 證據：PR 說明；commit：未記錄（尚未 commit）
+
+### 2026-12-11｜專案管理與流程／文件｜依 D 的審查修正 #139（A～D 期末版）
+
+- Story／範圍：`docs/midterm/B-*.md`、`C-*.md`、`D-*.md` 與重新產生的 PDF、Word；#139 與 main 的合併
+- 工具：Claude Code（Opus 5.5）
+- 怎麼用：B 請 AI 處理 #139；AI 先合併 main 解開衝突，再逐條對照程式檢查 D 的審查意見後修改
+- AI 產出：修正 D 指出的 5 處與 2 處小地方：B 的 AUTO_DRAW_SKIP 說明、循序圖二的加鎖順序與 `submit_result()` 回傳型別；C 的退賽遞補通知（文字與循序圖補上 `MatchOpponentsDecided`）與退賽 API 權限；D 的 `unassign_referee_if_member()` 呼叫來源、CompetitionService 類別圖的 `disqualify()`、退賽說明與循序圖；三份文件的版本紀錄
+- 人做了什麼：D 審查並指出問題；B 決定處理
+- 驗證：逐條對照程式（`retirement.py:215-236`、`service.py:1631-1643` 與 1795、`router.py:340-358`、`notifications/rules.py` 的收件人），7 處都與 D 說的一致；重新產生 B、C、D，用 pdftotext 確認 PDF 中已有 `ScoreEntryState`、`MatchOpponentsDecided`，`MatchRead` 已不在 B
+- 問題與修正：這些錯是 AI 先前把 A～D 更新為期末版時留下或沒發現的，例如把 `BracketBackfilled` 寫成只在兩隊確定時發出、說 `unassign_referee_if_member()` 只有一個呼叫者，由 D 對照程式審查時發現。另外，AI 先前說 `.gitattributes` 的 `merge=union` 能避免紀錄檔衝突，但 GitHub 合併時不看這個設定，#139 因此顯示衝突，改在本機合併 main 解開
+- 成熟度：L3（AI 依人的審查意見修改，逐條對照程式驗證）
+- 證據：#139 的 commit 與審查回覆
