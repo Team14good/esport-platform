@@ -16,6 +16,7 @@
 | 1.11 | 2026-11-18 | 分層架構圖、送出報名與申訴期滿自動確認的循序圖、事件與通知流程圖標出程式檔與函式（router.py、service.py、repository.py、worker/jobs.py、core/*.py） |
 | 1.12 | 2026-11-19 | 依 PR #92 審查：申訴期滿自動確認的加鎖順序改為與程式一致（先鎖賽事、再鎖本場，確認時 `advance()` 才鎖整個對戰表）；送出報名循序圖的判定改為先轉已送出・待分配、先搶期才判定；commit 改標 `worker/__init__.py` 的 `_run_item()` |
 | 1.13 | 2026-12-11 | 依期末實作同步（50 個 Story 全部完成）：描述期中現況與「期中後」的寫法改為期末現況；更新模組資料（RoundSetting、DisbandedTeamMember、AutoDrawSkip、ResultScreenshot、Notification）、worker 的 10 個工作、事件與通知現況（24 種事件登錄收件規則）、權限例外（tournaments 的 8 個主辦方端點）、狀態機、主要 API（95 個端點）、前端路由（34 個頁面）、示範資料與技術版本（依鎖定檔）；新增參、二的自動抽籤、延長報名與申訴逾期提醒，參、七抽籤後退賽與遞補，參、八結算截圖，陸的壓力測試觀察；依審查修正：退賽遞補的通知補上兩隊確定時的 `MatchOpponentsDecided`（文字與循序圖），退賽 API 的權限改為 `GET` 隊員、`POST` 隊長 |
+| 1.14 | 2026-12-14 | 依期末全文件檢查對照程式修正：Repository 的加鎖查詢只留 `lock_bracket_matches()`，`lock_tournament()`、`lock_match()` 改列在 Service（與 D 一致）；worker 的可靠性設計改為一筆失敗時該工作本輪其餘筆數延到下一輪；API 路徑慣例改用實際存在的巢狀範例，拿掉「不超過兩層」 |
 
 # 壹、系統簡介
 
@@ -151,7 +152,7 @@ flowchart TB
    - 集中處理本模組資料表的查詢與寫入，提供 Service 呼叫的資料存取函式。
 2. **負責項目**
    - 本模組資料表的新增、查詢、更新。
-   - 加鎖查詢：`lock_tournament()`、`lock_match()`、`lock_bracket_matches()`（依 id 遞增鎖住整個對戰表的場次）以 `SELECT … FOR UPDATE` 實作。
+   - 加鎖查詢：`lock_bracket_matches()`（依 id 遞增鎖住整個對戰表的場次）以 `SELECT … FOR UPDATE` 實作。鎖單筆賽事與場次的 `lock_tournament()`（`tournaments/service.py`）、`lock_match()`（`competition/service.py`）是 Service 的公開函式，供其他模組在同一交易內加鎖。
 3. **注意事項**
    - 不做業務判斷，也不碰其他模組的資料表（AD-1）。
    - 加鎖函式只寫在擁有該資料的模組；其他模組要加鎖時，呼叫該模組 Service 提供的函式。
@@ -177,7 +178,7 @@ Core 提供各模組共用、與業務無關的基礎功能，且不得 import �
    - 每 15～30 秒（預設 20 秒，`WORKER_POLL_SECONDS`）依 `worker/jobs.py` 的 `JOBS` 清單依序執行十個工作（見下表）。
    - 順序是刻意安排的：自動抽籤排在報名截止之後，同一輪剛截止的賽事這一輪就抽籤；申訴逾期提醒排在分派 outbox 之前，同一輪發出的提醒事件這一輪就分派。每個工作每輪最多處理 100 筆（`DEFAULT_MAX_ITEMS`），避免單一工作佔住整輪。
 3. **可靠性設計**
-   - 每處理一筆到期項目或一則事件就是一個獨立的交易，一筆失敗不影響其他筆。
+   - 每處理一筆到期項目或一則事件就是一個獨立的交易，一筆失敗只回滾該筆，已提交的不受影響；失敗後該工作本輪其餘筆數延到下一輪（`worker/__init__.py` 的 `_run_item()` 回傳 `False`），其他工作照常執行。同一筆持續失敗會擋住該工作，因此自動抽籤、判棄權與申訴期滿自動確認另以 savepoint 逐場隔離（見參、二），其餘情況列為延後項目。
    - 處理前先加鎖並重新檢查狀態，因此重複執行沒有副作用（冪等）。
    - 場次層級的工作（判棄權、申訴期滿、申訴逾期提醒、賽事開始）先檢查賽事狀態，已取消或已結束的賽事一律略過；自動抽籤只挑「報名截止」且開賽時間未到的賽事，已取消的賽事不會成為候選。
 
@@ -471,7 +472,7 @@ sequenceDiagram
 
 | 項目 | 慣例 |
 | --- | --- |
-| 路徑 | `/api/v1/<複數資源>`，使用 kebab-case；巢狀不超過兩層，例如 `/tournaments/{tournament_id}/registrations` |
+| 路徑 | `/api/v1/<複數資源>`，使用 kebab-case；子資源以巢狀路徑表示，例如 `/organizer/tournaments/{tournament_id}/registrations`、`/tournaments/{tournament_id}/matches/{match_id}/games/{game_no}` |
 | 識別碼 | 所有資源的 id 為 UUID |
 | 時間 | ISO 8601 格式並帶時區 |
 | 業務錯誤 | 回傳 4xx，內容為 `{"detail": {"code": "UPPER_SNAKE", "message": "繁中訊息"}}` |

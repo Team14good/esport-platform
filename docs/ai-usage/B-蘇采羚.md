@@ -1116,3 +1116,23 @@
 - 問題與修正：無
 - 成熟度：L2（AI 查證範本並依人的決定修改文件）
 - 證據：本次 PR
+
+### 2026-12-14｜專案管理與流程／文件｜期末 A～G 全文件檢查與修正
+
+- Story／範圍：`docs/midterm/A～D`、`docs/final/E～G` 的 Markdown 與重新產生的 PDF、Word；B 的三張圖（`B-usecase-1`、`B-usecase-6`、`B-swimlane-2`）；`scripts/load/README.md`
+- 工具：Claude Code（Opus 5.5）、四個檢查子代理
+- 怎麼用：B 請 AI 檢查所有文件有沒有問題；AI 派四個子代理分別檢查 A＋E、B、C＋D、F＋G，對照程式、git 紀錄與其他文件，主代理再抽查高嚴重度的項目後彙整；B 決定全部修正並開 PR 給組員審核
+- AI 產出：修正約 20 項高嚴重度與十幾項中低嚴重度的問題，例如：E 誤寫直播連結不做；A、F 與壓力測試 README 把併發整合測試的 20 條連線寫成 32 條；A、E、F 對 UAT 的說法不一致；B 的報名狀態圖與送出循序圖沒有「先轉待分配」與自訂賽事的 `decide_custom()`；C 把 `lock_tournament()`、`lock_match()` 列在 Repository、worker 寫成一筆失敗不影響其他筆；D 的退賽條件寫成「第一場待開打」；F 的 NFR-2 沒有驗收數字、延後項目嚴重度 13／43 無法從 `deferred-work.md` 重現；G 寫 CI 跑全部測試。七份文件各加一版版本紀錄（A 1.8、B 1.18、C 1.14、D 1.13、E 1.2、F 1.8、G 1.3）
+- 人做了什麼：B 要求檢查、決定直播連結照實作寫、決定全部修正並經 PR 由組員審核
+- 驗證：
+  - 高嚴重度的項目逐一讀程式確認，例如 `test_first_come_concurrency.py` 的 `WORKERS = 20`、`tournaments/models.py` 的 `livestream_url`、`worker/__init__.py` 的 `_run_item()`、`registration/service.py` 送出時先轉 `pending`、`traceability.yaml` 涵蓋 FR-1～41。
+  - G 的 L1、L2 22 筆逐筆列出，確認都在 11/03～11/09。
+  - `deferred-work.md` 標「中」6 筆、「低」23 筆。
+  - 重新產生 A～G 的 PDF 與 Word，用 pdftotext 確認新句子在 PDF 中；三張改過的圖看過 PNG；七份 Markdown 都是 LF。
+- 問題與修正：
+  - 這些錯多數是 AI 先前產出或更新文件時留下的，例如 #139 把 F 的版本寫成 1.6、`32 條連線` 照抄 README，由這次子代理對照程式與 git 發現。
+  - 子代理的結論不全採用：E、F 的測試功能編號（TC_5.0、TC_6.0）與 B 功能群不同，查證後是 F 依後端模組編號，改為在 F 補對照說明而不是改編號；A 的「測試」負責人只有 commit 作者可對照，無法證實，沒有改。
+  - AI 開分支時先 `git merge --ff-only` 才 `git fetch`，新分支少了剛合併的 #144，看 `git log` 發現後重新 fetch 修正。
+  - 用 pdftotext 搜中文第一次得到 0，原因是換行與空白，去掉後才找到。
+- 成熟度：L4（多個子代理檢查、主代理逐項查證，再修正並重新產生文件）
+- 證據：本次 PR
