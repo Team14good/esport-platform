@@ -15,6 +15,7 @@
 | 1.10 | 2026-11-19 | 取消資格循序圖註明 `disqualify()` 由 `service.py` 轉發至 `disqualification.py`（依 code review）；逐張對照後，`Registration.avg_rank_score` 與 `PriorityWindowSettlement.priority_school_ids` 的型別改為與程式一致 |
 | 1.11 | 2026-11-19 | 依 PR #92 審查：佔位類別補上所在檔案；屬性型別後的「?」標示可為空的欄位（依程式的型別註記）；加鎖說明補上 `advance()` 鎖整個對戰表 |
 | 1.12 | 2026-12-11 | 依期末實作同步（50 個 Story 全部完成）：原貳、九列出的 15 個 Story 併入各模組，刪除貳、九。新增實體 RoundSetting、DisbandedTeamMember、ResultScreenshot、AutoDrawSkip、Notification 與 Tournament、Registration 的新欄位；補上修改與取消賽事、分輪 BO、操作紀錄查詢、報名連結、撤回與退回報名、提高名額、隊員異動與解散、公開正取名單、自動抽籤、抽籤後退賽遞補、結算截圖、申訴逾期提醒與通知中心的公開函式；notifications 新增收件規則登錄（registry、rules）類別圖；貳、八補上新的跨模組呼叫與退賽遞補循序圖，worker 改為十個工作；列舉新增 AllocationMode、SubmitAllocation 與 AllocationPhase 的 custom；改寫原本「期中」「目前」的描述；依審查修正：`unassign_referee_if_member()` 補上 `retirement.py` 呼叫，CompetitionService 類別圖補上 `disqualify()`，退賽說明與循序圖補上 `MatchOpponentsDecided` |
+| 1.13 | 2026-12-14 | 依期末全文件檢查對照程式修正：退賽與取消資格交給 retirement.py 的條件由「第一場待開打」改為「唯一未結束的場次待開打」（與 B 的 FR-17、C 參、七一致）；取消資格循序圖改為賽事已結束或已取消時只記錄屬實、不呼叫 `disqualify()`；跨模組呼叫表補上 tournaments、competition、notifications 對 identity 的呼叫與 competition 對 registration 的查詢；RegistrationPort 類別圖補上兩個查詢函式；AuditLog 的 `seq` 拿掉「?」並修正圖例說明 |
 
 # 壹、系統簡介
 
@@ -73,7 +74,7 @@ PostgreSQL 是唯一的資料來源，以列鎖保證併發一致、以 trigger 
 
 各模組的類別依角色分為四類：**實體**（對應資料表的 SQLModel 類別）、**控制**（Router）、**服務**（Service，承載業務規則）、**資料存取**（Repository）。另有少數**規則**模組，是不碰資料庫的純函式，方便單元測試；共用核心還有一個**例外**類別 BusinessError，用來表示業務錯誤；通知模組另有收件規則使用的**資料傳輸物件** NotificationDraft 與例外 RecipientsNotFound。Router 與 Repository 的結構在各模組都相同，因此只在帳號與身分模組呈現，其他模組的類別圖中省略。類別較多的模組分成多張圖：identity、tournaments、registration 的第一張是實體與其關聯，第二張是服務與規則；competition 的第一張是實體，第二張是服務與申訴、取消資格、退賽遞補、結算截圖，第三張是判棄權工作、對 registration 的轉接與規則；notifications 的第一張是實體與寄信，第二張是收件規則的登錄；共用核心的第一張是兩張資料表與寫入它們的服務，第二張是其餘彼此沒有關聯的共用工具。
 
-程式中的 Service、Repository 與規則都是 Python 模組裡的函式，不是 class。類別圖以一個「類別」代表一個模組檔（例如 `CompetitionService` 代表 `competition/service.py`），並省略每個函式都有的第一個參數 `session`；屬性型別後的「?」表示欄位可為空（NULL），以及上傳檔案的 `content_type`、`file_name` 與 `for_update` 等附帶參數；參數過多的規則函式以 `...` 表示；對照方式見各節的職責表。
+程式中的 Service、Repository 與規則都是 Python 模組裡的函式，不是 class。類別圖以一個「類別」代表一個模組檔（例如 `CompetitionService` 代表 `competition/service.py`），並省略每個函式都有的第一個參數 `session`；也省略上傳檔案的 `content_type`、`file_name` 與 `for_update` 等附帶參數；屬性型別後的「?」表示欄位可為空（NULL）；參數過多的規則函式以 `...` 表示；對照方式見各節的職責表。
 
 ## 一、共用核心 core
 
@@ -85,7 +86,7 @@ classDiagram
   class AuditLog {
     <<core/audit.py>>
     +UUID id
-    +int? seq
+    +int seq
     +UUID? actor_id
     +UUID? tournament_id
     +str action
@@ -745,7 +746,7 @@ classDiagram
   CompetitionService --> Appeals
   CompetitionService --> Retirement
   CompetitionService --> ResultScreenshotRules
-  Retirement --> Disqualification : 第一場已開打等其他情況
+  Retirement --> Disqualification : 唯一未結束的場次已開打等其他情況
 ```
 
 ```mermaid
@@ -765,6 +766,8 @@ classDiagram
     +list_accepted_teams(tournament_id)
     +mark_drawn(tournament_id, team_ids, actor_id)
     +get_team_names(team_ids)
+    +list_disqualified_team_ids(tournament_id)
+    +list_drawn_teams_of_account(account_id)
     +is_captain(team_id, account_id)
     +is_member(team_id, account_id)
     +get_registration_state(team_id)
@@ -803,7 +806,7 @@ classDiagram
 | CompetitionService | 服務 | `competition/service.py`：手動與自動抽籤、排程與修改時間、賽事開始、晉級推進與輪空、指派裁判、報到、比分、送出結果、自動確認、場次狀態轉換與加鎖，並提供公開查詢；退賽與結算截圖轉發給下列檔案 |
 | Appeals | 服務 | `competition/appeals.py`：申訴標記、維持、更正與重新比賽；經 `service.py` 的同名公開函式供 disputes 呼叫 |
 | Disqualification | 服務 | `competition/disqualification.py`：取消資格時的對戰表調整（判對手獲勝或頂替） |
-| Retirement | 服務 | `competition/retirement.py`：抽籤後退賽與候補遞補；取消資格時，隊伍第一場仍待開打就由這裡處理（有候補則接手位置），其他情況交給 Disqualification |
+| Retirement | 服務 | `competition/retirement.py`：抽籤後退賽與候補遞補；取消資格時，隊伍沒有已確認的場次、唯一未結束的場次仍待開打就由這裡處理（有候補則接手位置），其他情況交給 Disqualification |
 | ResultScreenshotRules | 服務 | `competition/result_screenshot.py`：結算截圖的上傳、公開判斷與下載；不改場次狀態與晉級 |
 | ForfeitJob | 服務 | `competition/forfeit_job.py`：worker 的判棄權工作，以 `ForfeitPorts` 注入需要的函式，由 `forfeit_adapter.py` 接上 service |
 | RegistrationPort | 資料存取 | `competition/registration_port.py`：competition 對 registration 的呼叫集中在此，把回傳值轉成 competition 需要的形式 |
@@ -1028,18 +1031,21 @@ classDiagram
 | registration | tournaments | `lock_tournament()`、`get_tournament()`、`ensure_accepting_registrations()` | 名單與報名操作前鎖住賽事、讀取名額、模式與主辦方 |
 | registration | tournaments | `invite_token_matches()`、`raise_tournament_capacity()`、`transition_tournament()` | 自訂賽事建隊時比對報名連結、提高名額、報名截止時轉換賽事狀態 |
 | registration | identity | `get_account_school_ids()`、`get_display_names()` | 取得隊員的學校以檢查同校、顯示隊員名稱 |
+| tournaments | identity | `get_display_names()` | 操作紀錄與裁判名單顯示帳號名稱 |
 | competition | registration | `finalize_for_draw()`、`list_accepted_teams()`、`mark_drawn()` | 抽籤前完成分配、取得正取隊伍、標記已參賽 |
 | competition | registration | `is_member()`、`is_captain()`、`get_team_names()` | 檢查裁判與隊長身分、公開對戰樹取隊名 |
 | competition | registration | `get_registration()`、`disqualify_registration()` | 取消資格時讀取報名狀態並更新 |
 | competition | registration | `get_team()`、`retire_registration()`、`has_backfill_candidate()`、`backfill_drawn_from_waitlist()` | 抽籤後退賽與取消資格時讓候補接手位置 |
 | competition | tournaments | `lock_tournament()`、`bo_for_round()`、`transition_tournament()`、`is_referee()`、`get_tournament()` | 加鎖、取得各輪 BO 數、推進賽事狀態、確認裁判身分與主辦方 |
 | competition | tournaments | `list_closed_tournament_ids()` | 自動抽籤找出報名截止、還沒開賽的賽事 |
+| competition | registration | `list_teams_by_status()`、`list_my_teams()` | 找出被取消資格的隊伍、「我的下一場」查詢帳號已參賽的隊伍 |
+| competition | identity | `get_account_contact()` | 記分畫面顯示送出結果者的名稱 |
 | disputes | competition | `mark_appealed()`、`uphold_result()`、`correct_result()`、`replay_match()`、`get_replay_window()`、`disqualify()`、`lock_match()` | 申訴處理（含重新比賽）與取消資格的實際執行 |
 | disputes | competition | `get_match()`、`list_team_matches()` | 計算申訴的處理期限與提醒時間、檢舉的期限 |
 | disputes | registration | `get_team()`、`get_registration()`、`find_team_of_account()`、`list_teams_by_status()` | 申訴與檢舉時確認隊長、檢查檢舉雙方的報名狀態 |
 | disputes | tournaments | `get_tournament()`、`lock_tournament()` | 檢查賽事狀態與主辦方身分、提醒前鎖住賽事 |
 | 各模組 | core | `audit.record()`、`events.publish()` | 寫入操作紀錄、發出事件 |
-| notifications | identity | `get_account_contact()`、`list_platform_admin_ids()`、`get_organizer_applicant_id()` | 取得收件人的 Email、主辦方申請通知的收件人 |
+| notifications | identity | `get_account_contact()`、`list_platform_admin_ids()`、`get_organizer_applicant_id()`、`is_verification_token_active()`、`is_reset_token_active()` | 取得收件人的 Email、主辦方申請通知的收件人、寄驗證信與重設信前確認 token 仍有效 |
 | notifications | tournaments | `get_tournament()` | 通知內容的賽事名稱與主辦方 |
 | notifications | registration | `get_team()`、`get_team_names()`、`is_captain()`、`list_teams_by_status()`、`list_disbanded_member_ids()` | 找出隊伍的隊員或隊長、取消賽事時已送出報名的隊伍、解散隊伍的原隊員 |
 | notifications | competition | `get_match()`、`get_bracket()` | 找出場次的兩隊、裁判與對戰表上的隊伍 |
@@ -1060,9 +1066,9 @@ sequenceDiagram
   participant DB as PostgreSQL
   Org->>R: POST /organizer/reports/{report_id}/resolution<br/>屬實（附理由）
   R->>D: resolve_report()
-  D->>D: 確認是該賽事主辦方、<br/>賽事尚未結束或取消
+  D->>D: 確認是該賽事主辦方<br/>（賽事已結束或已取消時只記錄屬實，<br/>不呼叫 disqualify()）
   D->>C: disqualify()<br/>（service.py 轉發至 retirement.py）
-  Note over C: 第一場仍待開打時由 retirement.py 處理：<br/>有候補就接手位置（流程同下一張圖），<br/>沒有候補判對手獲勝；以下為其他情況
+  Note over C: 唯一未結束的場次仍待開打時由 retirement.py 處理：<br/>有候補就接手位置（流程同下一張圖），<br/>沒有候補判對手獲勝；以下為其他情況
   C->>DB: 先鎖賽事列，<br/>再依 id 遞增鎖場次
   C->>C: disqualification._plan() 唯讀判斷處理方式<br/>對手未定時回 409、不改資料
   C->>RS: registration_port.disqualify_registration()<br/>→ disqualify_registration() 取消資格
@@ -1095,7 +1101,7 @@ sequenceDiagram
   Cap->>R: POST /teams/{team_id}/retirement
   R->>C: retire_team()<br/>（service.py 轉發至 retirement.py）
   C->>DB: lock_tournament() 鎖賽事列，<br/>再依 id 遞增鎖對戰表的場次
-  C->>C: 確認是隊長、沒有已確認的場次、<br/>第一場待開打且沒有人報到<br/>否則回 409 TEAM_NOT_RETIRABLE、不改資料
+  C->>C: 確認是隊長、沒有已確認的場次、<br/>唯一未結束的場次待開打且沒有人報到<br/>否則回 409 TEAM_NOT_RETIRABLE、不改資料
   C->>RS: registration_port.retire_registration()<br/>已參賽 → 退賽
   C->>RS: registration_port.backfill_drawn_from_waitlist()<br/>候補第 1 位 → 已參賽
   alt 有候補

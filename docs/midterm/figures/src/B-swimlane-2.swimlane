@@ -13,7 +13,7 @@ s4 系統 9?: 〔6.2〕申訴期內<br>有申訴？
 o1 主辦方 10: 〔6.2〕維持、更正或<br>重新比賽並附理由<br>resolve_appeals()
 s5 系統 10: 〔5.6〕申訴期滿<br>自動確認結果<br>auto_confirm_expired()
 s6 系統 11: 〔4.3〕勝隊晉級下一輪<br>advance()
-c4 隊長 12: 〔7.4〕收到下一場<br>對手與時間<br>list_my_next_matches()
+c4 隊長 12: 〔7.4〕收到下一場<br>對手與時間通知<br>MatchOpponentsDecided
 c1 -> s0
 s0 -> r1 : 是
 s0 -> s1 : 否
