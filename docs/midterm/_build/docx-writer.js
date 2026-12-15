@@ -103,7 +103,8 @@
               width: { size: widths[i], type: D.WidthType.DXA },
               shading: ri === 0 ? { fill: 'E8E8E8', type: D.ShadingType.CLEAR, color: 'auto' } : undefined,
               margins: { top: 30, bottom: 30, left: 90, right: 90 },
-              children: [new D.Paragraph({ alignment: align(i, ri === 0), spacing: { line: 280, after: 0 }, children: runs(cell.tokens, { size: 21, bold: ri === 0 }) })],
+              // 標題列與下一列同頁，避免標題列單獨留在頁尾
+              children: [new D.Paragraph({ alignment: align(i, ri === 0), keepNext: ri === 0 || undefined, spacing: { line: 280, after: 0 }, children: runs(cell.tokens, { size: 21, bold: ri === 0 }) })],
             })),
           })),
         }),

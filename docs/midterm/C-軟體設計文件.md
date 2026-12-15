@@ -472,7 +472,7 @@ sequenceDiagram
 
 | 項目 | 慣例 |
 | --- | --- |
-| 路徑 | `/api/v1/<複數資源>`，使用 kebab-case；子資源以巢狀路徑表示，例如 `/organizer/tournaments/{tournament_id}/registrations`、`/tournaments/{tournament_id}/matches/{match_id}/games/{game_no}` |
+| 路徑 | `/api/v1/<複數資源>`，使用 kebab-case；子資源以巢狀路徑表示，例如：<br>`/organizer/tournaments/{tournament_id}/registrations`<br>`/tournaments/{tournament_id}/matches/{match_id}/games/{game_no}` |
 | 識別碼 | 所有資源的 id 為 UUID |
 | 時間 | ISO 8601 格式並帶時區 |
 | 業務錯誤 | 回傳 4xx，內容為 `{"detail": {"code": "UPPER_SNAKE", "message": "繁中訊息"}}` |

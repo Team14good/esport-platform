@@ -85,6 +85,10 @@ body { font-family: var(--body-font); font-size: 12pt; line-height: 1.65; }
 .content th, .content td { border: 1px solid #000; padding: 3px 6px; vertical-align: top; }
 .content th { background: #e8e8e8; font-weight: bold; text-align: center; }
 .content tr { break-inside: avoid; }
+/* 標題列不單獨留在頁尾；表格內的長路徑可在任意字元換行，不超出頁面 */
+.content thead, .content thead tr { break-after: avoid; }
+.content tbody tr:first-child { break-before: avoid; }
+.content td code { overflow-wrap: anywhere; }
 .content code { font-family: Consolas, "Courier New", monospace; font-size: .88em; }
 .content strong { font-weight: bold; }
 .figure { text-align: center; margin: .6em 0 .8em; break-inside: avoid; }
