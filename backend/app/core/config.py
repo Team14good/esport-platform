@@ -39,6 +39,12 @@ class Settings(BaseSettings):
                 return database_url.replace(scheme, "postgresql+psycopg://", 1)
         return database_url
 
+    # 每個行程的資料庫連線數，也是同時處理的資料庫請求上限（core/db.py）。
+    # 必須小於 AnyIO 的 40 條執行緒；行程數 × 這個值要小於 PostgreSQL 的 max_connections（預設 100）
+    DB_POOL_SIZE: int = Field(default=15, ge=1, le=30)
+    # 排隊等資料庫名額的上限秒數，超過回 503
+    DB_SLOT_TIMEOUT_SECONDS: float = Field(default=30, gt=0)
+
     # worker 每一輪之間等待的秒數（AD-7：15～30 秒）
     WORKER_POLL_SECONDS: int = Field(default=20, ge=15, le=30)
 
