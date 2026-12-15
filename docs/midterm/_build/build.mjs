@@ -20,6 +20,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const dirArgIndex = process.argv.indexOf('--dir');
 const ROOT = dirArgIndex >= 0 ? resolve(process.argv[dirArgIndex + 1]) : resolve(HERE, '..');
 const HTML_DIR = join(HERE, 'html');
+// 封面校徽：取自國立中央大學「中大品牌識別」網頁的官方 JPG，裁掉白邊並縮為 600 px 寬
+const EMBLEM_PATH = join(HERE, 'ncu-emblem.png');
+const EMBLEM = existsSync(EMBLEM_PATH) ? readFileSync(EMBLEM_PATH).toString('base64') : null;
 const PDF_DIR = join(ROOT, 'pdf');
 const DOCX_DIR = join(ROOT, 'docx');
 const FIG_DIR = join(ROOT, 'figures');
@@ -50,16 +53,17 @@ html, body { margin: 0; padding: 0; background: #fff; color: #000; }
 body { font-family: var(--body-font); font-size: 12pt; line-height: 1.65; }
 #stage { width: 16.6cm; }
 .cover { page: cover; text-align: center; break-after: page; }
+.cover .emblem { display: block; width: 3.2cm; margin: 0 auto; }
 .cover .school { font-size: 26pt; font-weight: bold; margin-top: .4cm; letter-spacing: .1em; }
 .cover .school-en { font-size: 15pt; margin-top: .3cm; }
-.cover .dept { font-size: 20pt; font-weight: bold; margin-top: .9cm; }
+.cover .dept { font-size: 20pt; font-weight: bold; margin-top: .7cm; }
 .cover .course { font-size: 18pt; margin-top: .7cm; }
-.cover .title { font-size: 30pt; font-weight: bold; margin-top: 1.9cm; letter-spacing: .08em; }
+.cover .title { font-size: 30pt; font-weight: bold; margin-top: 1.4cm; letter-spacing: .08em; }
 .cover .title-en { font-size: 18pt; margin-top: .4cm; }
-.cover .info { display: inline-block; text-align: left; margin-top: 1.9cm; font-size: 15pt; line-height: 1.9; }
+.cover .info { display: inline-block; text-align: left; margin-top: 1.4cm; font-size: 15pt; line-height: 1.9; }
 .cover .info .row { display: flex; }
 .cover .info .label { width: 5.2em; text-align: justify; text-align-last: justify; margin-right: .4em; }
-.cover .date { font-size: 15pt; margin-top: 1.2cm; }
+.cover .date { font-size: 15pt; margin-top: .9cm; }
 .toc { page: toc; break-after: page; }
 .toc h1.toc-title { text-align: center; font-size: 18pt; margin: 0 0 .6cm; }
 .toc .entry { display: flex; align-items: baseline; font-size: 12pt; line-height: 1.9; }
@@ -115,7 +119,7 @@ function figuresFor(markdown) {
 
 function htmlFor(meta, doc, markdown, figures) {
   const shotBase = pathToFileURL(ROOT).href + '/';
-  const data = JSON.stringify({ meta, doc, markdown, figures, shotBase }).replace(/</g, '\\u003c');
+  const data = JSON.stringify({ meta, doc, markdown, figures, shotBase, emblem: EMBLEM }).replace(/</g, '\\u003c');
   return `<!doctype html>
 <html lang="zh-Hant">
 <head>
@@ -143,7 +147,7 @@ const xhrOpen = XMLHttpRequest.prototype.open;
 XMLHttpRequest.prototype.open = function (method, url) { this.__url = url; return xhrOpen.apply(this, arguments); };
 const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來源 ' + (err.target.constructor && err.target.constructor.name) + ' ' + (err.target.__url || err.target.responseURL || err.target.src || err.target.href || '')) : (err && err.stack ? err.stack : String(err));
 (async () => {
-  const { meta, doc, markdown, figures, shotBase } = window.__DATA__;
+  const { meta, doc, markdown, figures, shotBase, emblem } = window.__DATA__;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   try {
     // 1. Markdown 轉 HTML
@@ -320,6 +324,7 @@ const describe = (err) => (err && err.target) ? ('事件 ' + err.type + '，來�
     const members = meta.members.map((m, i) =>
       '<div class="row"><span class="label">' + (i === 0 ? '組 員' : '') + '</span><span>' + (i === 0 ? '：' : '　') + esc(m) + '</span></div>').join('');
     const cover = '<section class="cover">' +
+      (emblem ? '<img class="emblem" alt="國立中央大學校徽" src="data:image/png;base64,' + emblem + '">' : '') +
       '<div class="school">' + esc(meta.school) + '</div>' +
       '<div class="school-en">' + esc(meta.school_en) + '</div>' +
       '<div class="dept">' + esc(meta.department) + '</div>' +

@@ -189,16 +189,19 @@
         cell([new D.Paragraph({ spacing: { line: 432, after: 0 }, children: [new D.TextRun({ text: (cont ? '　' : '：') + value, size: 30 })] })], 4900),
       ] })),
     });
+    // 校徽寬 3.2 cm（約 121 px），比照 PDF 封面放在校名上方
+    const emblem = window.__DATA__.emblem;
     const cover = [
-      line(meta.school, 52, 220, true),
+      ...(emblem ? [new D.Paragraph({ alignment: A.CENTER, spacing: { after: 0 }, children: [new D.ImageRun({ type: 'png', data: bytes(emblem), transformation: { width: 121, height: 103 } })] })] : []),
+      line(meta.school, 52, emblem ? 120 : 220, true),
       line(meta.school_en, 30, 170),
-      line(meta.department, 40, 510, true),
+      line(meta.department, 40, emblem ? 400 : 510, true),
       line(meta.course, 36, 400),
-      line(doc.title, 60, 1080, true),
+      line(doc.title, 60, emblem ? 800 : 1080, true),
       line(doc.title_en, 36, 230),
-      new D.Paragraph({ spacing: { before: 1080, after: 0 }, children: [] }),
+      new D.Paragraph({ spacing: { before: emblem ? 800 : 1080, after: 0 }, children: [] }),
       infoTable,
-      line(meta.date, 30, 680),
+      line(meta.date, 30, emblem ? 510 : 680),
     ];
 
     const page = { size: { width: 11906, height: 16838 }, margin: { top: 1361, bottom: 1361, left: 1247, right: 1247, footer: 624 } };
