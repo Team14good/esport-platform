@@ -185,6 +185,10 @@ core/test_db.py:
   layer: integration
   stories: ["1.1"]
   frs: [NFR-1]
+core/test_db_slot.py:
+  layer: integration
+  stories: ["1.1"]
+  frs: [NFR-1, NFR-2]
 core/test_errors.py:
   layer: unit
   stories: ["1.1"]
